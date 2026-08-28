@@ -37,7 +37,7 @@ const Collection = () => {
     let productsCopy =products.slice();
      
     if(showSearch && search){
-      productsCopy=productsCopy.filter(item=> item.name?.toLowerCase().includes(search.toLowerCase().includes(search.toLowerCase())))
+      productsCopy=productsCopy.filter(item=> item.name?.toLowerCase().includes(search.toLowerCase()))
     }
 
     if(category.length >0){
@@ -69,7 +69,7 @@ const Collection = () => {
   
   useEffect(()=>{
     applyFilter();
-  },[category,subCategory,search,showSearch])
+  },[category,subCategory,search,showSearch,products])
 
 
   useEffect(()=>{

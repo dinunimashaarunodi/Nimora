@@ -3,6 +3,21 @@
 
 @import "tailwindcss";
 
+:root {
+  --nimora-ink: #5f4136;
+  --nimora-muted: #92776b;
+  --nimora-rose: #b96f59;
+  --nimora-rose-dark: #965544;
+  --nimora-ivory: #fffaf7;
+  --nimora-blush: #f8eee9;
+  --nimora-line: #d9b9aa;
+}
+
+body {
+  background-color: var(--nimora-ivory);
+  color: var(--nimora-ink);
+}
+
 a.active hr{
     display: block;
 }
@@ -23,8 +38,54 @@ a.active hr{
 
   @media (max-width:640px){
     a.active{
-        background-color: black;
-        color: white;
+        background-color: var(--nimora-rose);
+        color: var(--nimora-ivory);
     }
+  }
+
+  .bg-black {
+    background-color: var(--nimora-rose);
+  }
+
+  .bg-gray-50 {
+    background-color: var(--nimora-blush);
+  }
+
+  .bg-slate-100 {
+    background-color: var(--nimora-blush);
+  }
+
+  .bg-gray-700,
+  .bg-\[\#414141\] {
+    background-color: var(--nimora-rose);
+  }
+
+  .text-gray-800,
+  .text-gray-700,
+  .text-gray-600,
+  .text-gray-500,
+  .text-\[\#414141\] {
+    color: var(--nimora-ink);
+  }
+
+  .text-gray-400 {
+    color: var(--nimora-muted);
+  }
+
+  .border-gray-400 {
+    border-color: var(--nimora-line);
+  }
+
+  .bg-black.text-white,
+  .text-white {
+    color: #ffffff;
+  }
+
+  .hover\:text-black:hover {
+    color: var(--nimora-rose-dark);
+  }
+
+  hr {
+    border-color: var(--nimora-line);
   }
   
