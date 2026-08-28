@@ -46,7 +46,7 @@ This uploads the 52 starter product images to Cloudinary and creates the matchin
 ### 1. MongoDB Atlas (free tier)
 1. Create an account at mongodb.com/cloud/atlas and create a free (M0) cluster.
 2. Under **Database Access**, create a database user with a password.
-3. Under **Network Access**, add `0.0.0.0/0` (allow access from anywhere) so Render can connect.
+3. Under **Network Access**, add the public IP of wherever the backend runs (e.g. your EC2 instance's Elastic IP), or `0.0.0.0/0` if you'd rather not maintain an IP allowlist.
 4. Under **Connect > Drivers**, copy the connection string — it looks like `mongodb+srv://<user>:<password>@<cluster>.mongodb.net`. Use it as `MONGODB_URI` (the app appends the database name itself).
 
 ### 2. Cloudinary (free tier)
@@ -58,22 +58,60 @@ Run locally: `node -e "console.log(require('crypto').randomBytes(48).toString('h
 
 ## Deployment
 
-### Backend → Render
-1. Push this repo to GitHub.
-2. In Render, choose **New > Blueprint** and point it at the repo — it will pick up `render.yaml` at the root automatically and configure the `backend/` service.
-   (Alternatively: **New > Web Service**, root directory `backend`, build command `npm install`, start command `npm start`.)
-3. Fill in the environment variables listed above in the Render dashboard (they're marked `sync: false` in the blueprint, so Render will prompt for them).
-4. Once deployed, note the service URL, e.g. `https://nimora-backend.onrender.com`.
+### Backend → AWS EC2
+1. Launch a free-tier-eligible EC2 instance (Ubuntu 22.04, t2.micro/t3.micro). Allocate an Elastic IP and associate it with the instance so the address stays fixed across restarts.
+2. Security group: allow inbound SSH (22, restricted to your IP), HTTP (80), and HTTPS (443).
+3. SSH in, install Node.js and git, then:
+   ```
+   git clone <this repo>
+   cd Nimora/backend
+   npm install
+   ```
+4. Create `backend/.env` on the instance with the real production values (see the env var list above).
+5. Run it under PM2 so it survives disconnects/reboots:
+   ```
+   sudo npm i -g pm2
+   pm2 start server.js --name nimora-backend
+   pm2 startup   # run the command it prints
+   pm2 save
+   ```
+6. Install nginx as a reverse proxy from port 80 to the app's port (whatever `PORT` resolves to, e.g. 5000):
+   ```
+   sudo apt install -y nginx
+   ```
+   `/etc/nginx/sites-available/default`:
+   ```nginx
+   server {
+       listen 80 default_server;
+       listen [::]:80 default_server;
+       server_name <elastic-ip-or-domain>;
+
+       location / {
+           proxy_pass http://localhost:5000;
+           proxy_http_version 1.1;
+           proxy_set_header Upgrade $http_upgrade;
+           proxy_set_header Connection 'upgrade';
+           proxy_set_header Host $host;
+           proxy_set_header X-Real-IP $remote_addr;
+           proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+           proxy_set_header X-Forwarded-Proto $scheme;
+           proxy_cache_bypass $http_upgrade;
+       }
+   }
+   ```
+   Then `sudo nginx -t && sudo systemctl reload nginx`.
+7. (Recommended) Point a domain at the Elastic IP and use Certbot for a free TLS cert, so the API is served over HTTPS.
+8. Add the instance's Elastic IP to MongoDB Atlas Network Access (see above).
 
 ### Frontend & Admin → Vercel
 1. In Vercel, **Add New > Project**, import the repo.
-2. For the storefront: set **Root Directory** to `frontend`. Framework preset: Vite. Add environment variable `VITE_BACKEND_URL` = your Render backend URL.
+2. For the storefront: set **Root Directory** to `frontend`. Framework preset: Vite. Add environment variable `VITE_BACKEND_URL` = your backend's public URL (Elastic IP or domain).
 3. Repeat as a second Vercel project for the admin dashboard: **Root Directory** `admin`, same `VITE_BACKEND_URL`.
 4. Both apps include a `vercel.json` with an SPA rewrite rule so client-side routing (React Router) works on refresh/deep links.
 
 ### After deploying
-1. Go back to the Render dashboard and set `ALLOWED_ORIGINS` to your two Vercel URLs (comma-separated), e.g.
-   `https://nimora.vercel.app,https://nimora-admin.vercel.app` — then redeploy the backend so CORS allows them.
+1. On the EC2 instance, set `ALLOWED_ORIGINS` in `backend/.env` to your two Vercel URLs (comma-separated), e.g.
+   `https://nimora.vercel.app,https://nimora-admin.vercel.app` — then `pm2 restart nimora-backend` so CORS allows them.
 2. Run the seed script once (locally, pointed at the production `MONGODB_URI`/`CLOUDINARY_*`) to populate the live catalog, or add products by hand through the deployed admin dashboard.
 
 ## Notes on current scope
