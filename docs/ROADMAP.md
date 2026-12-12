@@ -29,12 +29,19 @@ IDs like `S1` and `B2` point to findings in [SECURITY_AUDIT.md](SECURITY_AUDIT.m
 
 ### Go live (follow [DEPLOY_RENDER.md](DEPLOY_RENDER.md))
 - [x] Merge `Nimasha` into `main` and push to GitHub (PR #1, 2026-12-12). Vercel rebuilt both sites from `main`. **Checkout is down until the Render backend is live and Vercel points at it.**
-- [ ] Push the `render.yaml` region change (Singapore) to `main` — *before creating the Render service*
+- [x] Backend region: the `render.yaml` Singapore commit (`a9fcc27`) didn't reach `main` before the service was created. Measured response times suggest the service runs in Singapore anyway: a database query adds only ~0.1 s. *Owner: confirm in Render → Settings → Region.*
 - [x] Guide step 2: new Atlas project `Nimora`, free M0 cluster in **Mumbai**, user `nimora-render`
 - [ ] Reset the `nimora-render` password (it was posted in chat), and make sure Network Access allows access from anywhere — *owner*
-- [ ] Guide steps 3–5: Cloudinary keys, create the Render service, point both Vercel projects at it — *owner*
+- [x] Guide steps 3–4: Cloudinary keys; Render service created on the Free plan (2026-12-12). Render required card verification.
+- [ ] **Check the $1 card verification hold was returned** (Render/Stripe). If it's still missing after about 10 days (around 2026-12-22), contact the bank or Render support — *owner*
+- [x] Render backend checked: live at https://nimora-5c23.onrender.com, new code, database connected, HTTPS
+- [x] Render → Environment: `ALLOWED_ORIGINS` set; store and admin both allowed (checked, including preflight)
+- [x] Store (`nimora`): `VITE_BACKEND_URL=https://nimora-5c23.onrender.com`, redeployed (checked)
+- [x] Admin (`nimora-vud8`): `VITE_BACKEND_URL=https://nimora-5c23.onrender.com`, redeployed (checked; admin login endpoint answers)
+- [x] **S11** HTTPS for the backend: on Render, HTTPS with HSTS (checked)
+- [x] "Add to cart" feedback: message with View cart link, green confirmation on the button, clear size selection, bigger cart counter (see CHANGELOG)
+- [ ] **Commit and push** the pending work: `render.yaml` region (`a9fcc27`), `ALLOWED_ORIGINS` trailing-slash fix, add-to-cart feedback, docs
 - [ ] Guide step 6: check the IP setting with `/api/client-ip`, then remove `SHOW_CLIENT_IP` — *owner*
-- [ ] **S11** HTTPS for the backend — *automatic once it runs on Render*
 - [x] ~~Guide step 7: remove the old products~~ — not needed: the new database starts empty
 - [ ] Guide step 8: test the live shop (add product → sign up → cart → checkout → admin status change)
 - [ ] Add the new products with rupee prices through the admin dashboard — *owner*

@@ -5,6 +5,50 @@ IDs (`S1`, `B2`, …) refer to [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
 
 ---
 
+## 2026-12-12 — "Add to cart" feedback
+
+**Problem reported by the owner:** clicking "ADD TO CART" showed nothing on screen. The item was added, but the only sign was the tiny cart counter (8 px text). The selected size was shown only by a faint orange border.
+
+**Changes (store):**
+- **"Added to cart (size M)" message** with a **View cart** link, shown straight away. The server is updated in the background; if the server refuses, an error message explains why and the cart is reloaded.
+- **The button turns green** and reads "✓ ADDED TO CART" for 1.5 seconds after each add. It's full width on phones.
+- **Sizes:** the chosen size is black with white text, and its name appears next to "Select Size". Clicking add without a size shows a red "Please select a size" note under the sizes. Size buttons wrap onto a new line on small screens. Opening another product clears the previous size choice.
+- **The 20-per-item limit** is checked before adding, so the screen and server can't disagree.
+- **Cart counter** in the header is bigger (10 px, bold) and fits two-digit numbers.
+- **Messages** close after 2.5 seconds, with at most 3 on screen and the newest on top.
+
+**Checked:** `vite build` passes; no new lint warnings. *Not yet pushed.*
+
+---
+
+## 2026-12-12 — Render backend live; checks
+
+**Addresses:**
+- Backend (Render): https://nimora-5c23.onrender.com
+- Store (Vercel project `nimora`): https://nimora-two.vercel.app
+- Admin (Vercel project `nimora-vud8`): https://nimora-vud8.vercel.app
+
+**Render required card verification** (temporary $1 hold) before creating the free service. The owner added a card; the service is on the Free plan. Check the hold is released (see ROADMAP).
+
+**Live checks on the backend:**
+- ✅ Running and reachable over HTTPS, with HSTS and nosniff headers. The first request took about 23 s (free plan waking up).
+- ✅ Runs the new code: an invalid product ID gets `400 "Product is invalid"`.
+- ✅ Connected to the new Atlas database: the product list is empty.
+- ✅ `/api/client-ip` is off (`404`).
+- ❌ **CORS:** neither the store nor the admin was allowed. Most likely `ALLOWED_ORIGINS` in Render has a trailing `/` or is missing a site. Fix: set it to `https://nimora-two.vercel.app,https://nimora-vud8.vercel.app`.
+- ❌ **Vercel:** both the store and admin are still built with `VITE_BACKEND_URL=http://18.140.156.60` (the old EC2). Set it to `https://nimora-5c23.onrender.com` and redeploy.
+
+**Fixed the same day (re-checked):**
+- ✅ `ALLOWED_ORIGINS` corrected in Render. The store and admin are both allowed, including the preflight for `token` / `content-type` headers.
+- ✅ Store redeployed with `VITE_BACKEND_URL=https://nimora-5c23.onrender.com`.
+- ✅ Admin redeployed with the same value. The first attempt had saved the text `VITE_BACKEND_URL` as the value. The Vercel variable was re-created as type **Config**, because it's public by design; Vercel warned that `VITE_` values can't be Secret.
+- ✅ Admin login endpoint answers (`401` for wrong credentials).
+- **The whole chain is connected:** store/admin (Vercel, HTTPS) → backend (Render Singapore, HTTPS) → database (Atlas Mumbai). **Checkout should work again**, pending the manual test (guide step 8).
+
+**Code:** `ALLOWED_ORIGINS` entries now have any trailing `/` removed (`backend/server.js`), so `https://site.vercel.app/` also works. *Not yet pushed.*
+
+---
+
 ## 2026-12-12 — New database; backend region set to Singapore
 
 - **Decision: start with a new, empty MongoDB Atlas database** (project `Nimora`, free M0 cluster; the owner created it in **AWS Mumbai**, the closest region to Sri Lanka). Render has no Mumbai region, so the backend runs in Singapore, the nearest one. The owner couldn't find the old database under a "Nimora" name. It most likely holds no real orders (the old live sites couldn't reach the backend over HTTP), and a new database cuts the old EC2 server off from the shop's data. Guide steps 2, 7 and 9 updated.

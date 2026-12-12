@@ -61,6 +61,7 @@ Render's free plan has no fixed IP address, so Atlas must accept connections fro
    - **Delete everything after `.mongodb.net`**, including the `/` and the `?…` part. The app adds the database name itself.
    - Result: `mongodb+srv://nimora-render:YourPassword@cluster0.xxxxx.mongodb.net`
 
+
 ## Step 3 — Cloudinary keys
 
 Cloudinary → **Dashboard**: copy the **Cloud name**, **API Key** and **API Secret**.
@@ -76,9 +77,9 @@ Cloudinary → **Dashboard**: copy the **Cloud name**, **API Key** and **API Sec
    | `MONGODB_URI` | From step 2.4 |
    | `ADMIN_EMAIL` | The email you'll use to log in to the admin dashboard |
    | `ADMIN_PASSWORD` | A **new, strong** password, at least 12 characters, not used anywhere else |
-   | `CLOUDINARY_NAME` | Cloud name |
-   | `CLOUDINARY_API_KEY` | API Key |
-   | `CLOUDINARY_SECRET_KEY` | API Secret |
+   | `CLOUDINARY_NAME` | ctkjlhis |
+   | `CLOUDINARY_API_KEY` | 455141765855911 |
+   | `CLOUDINARY_SECRET_KEY` | P8f7mRQu07DX0zVX6s7QkEizkEw |
    | `ALLOWED_ORIGINS` | Your two Vercel website addresses, comma-separated, **no `/` at the end**. Example: `https://nimora.vercel.app,https://nimora-admin.vercel.app` |
 
    `JWT_SECRET`, `TRUST_PROXY` and `NODE_VERSION` are filled in automatically.
@@ -86,6 +87,40 @@ Cloudinary → **Dashboard**: copy the **Cloud name**, **API Key** and **API Sec
 5. Copy the service address at the top, e.g. `https://nimora-backend.onrender.com`. Open it in a browser: it should say **API Working**.
 
 > Because `JWT_SECRET` is new, everyone (customers and admin) is logged out once and needs to log in again. That's expected.
+
+### Step 4 (other way) — If the Blueprint asks for card details
+
+The Blueprint may show **"Payment Information Required"** even though `render.yaml` uses the free plan. Creating the service by hand sometimes avoids this prompt:
+
+1. Click **Cancel** on the card window.
+2. **New** → **Web Service** → choose the `Nimora` repo.
+3. Fill in:
+
+   | Field | Value |
+   |---|---|
+   | Name | `nimora-backend` |
+   | Branch | `main` |
+   | Region | **Singapore** |
+   | Root Directory | `backend` |
+   | Runtime / Language | Node |
+   | Build Command | `npm ci` |
+   | Start Command | `npm start` |
+   | Instance Type | **Free** |
+
+4. **Environment Variables:** add each one from the step 4 table, plus these:
+
+   | Name | Value |
+   |---|---|
+   | `NODE_VERSION` | `22` |
+   | `TRUST_PROXY` | `1` |
+   | `JWT_SECRET` | A long random string. Make one on your computer with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`, copy the output, and keep it private. |
+
+5. **Advanced** → **Health Check Path**: `/`
+6. Click **Deploy Web Service**.
+
+If Render still asks for a card, you have two choices:
+- **Add the card.** Render places a temporary $1 hold to verify it, then reverses it. The service stays on the **Free** plan, and you're only charged if you choose a paid plan yourself. Set "Country or region" to **Sri Lanka**, and make sure your bank card is enabled for international online payments.
+- **Don't add a card.** Ask Claude to prepare a card-free alternative. This needs some changes to the backend.
 
 ## Step 5 — Point the store and admin at the new backend
 

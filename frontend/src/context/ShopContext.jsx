@@ -8,6 +8,9 @@ export const ShopContext = createContext();
 
 const backendUrl = import.meta.env.VITE_BACKEND_URL
 
+// Same limit as MAX_QUANTITY_PER_LINE in backend/config/shop.js
+const MAX_QUANTITY_PER_ITEM = 20
+
 const ShopContextProvider = (props) => {
 
     const currency = 'Rs. ';
@@ -21,27 +24,33 @@ const ShopContextProvider = (props) => {
     const [token, setToken] = useState(localStorage.getItem('token') || '');
     const navigate = useNavigate();
 
+    // Returns true if the item was added, so the page can show feedback.
     const addToCart = async (itemId, size) => {
 
         if (!size) {
-            toast.error('Select Product Size');
-            return;
+            toast.error('Please select a size');
+            return false;
+        }
+
+        const current = cartItems[itemId]?.[size] || 0;
+        if (current >= MAX_QUANTITY_PER_ITEM) {
+            toast.error(`You can add at most ${MAX_QUANTITY_PER_ITEM} of one item`);
+            return false;
         }
 
         let cartData = structuredClone(cartItems);
-        if (cartData[itemId]) {
-            if (cartData[itemId][size]) {
-                cartData[itemId][size] += 1;
-            }
-            else {
-                cartData[itemId][size] = 1;
-            }
-        }
-        else {
-            cartData[itemId] = {};
-            cartData[itemId][size] = 1;
-        }
+        cartData[itemId] = { ...cartData[itemId], [size]: current + 1 };
         setCartItems(cartData);
+
+        // Show the result straight away; the server is updated in the background
+        toast.success(
+            <span className='flex items-center justify-between gap-3'>
+                <span>Added to cart (size {size})</span>
+                <button type='button' onClick={() => navigate('/cart')} className='underline font-medium whitespace-nowrap'>
+                    View cart
+                </button>
+            </span>
+        );
 
         if (token) {
             try {
@@ -50,6 +59,7 @@ const ShopContextProvider = (props) => {
                 handleCartSyncError(error)
             }
         }
+        return true;
     }
 
     // The server refused the change (e.g. quantity limit): show why, and
