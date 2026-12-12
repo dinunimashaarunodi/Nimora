@@ -1,7 +1,6 @@
 import React, { useContext, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom';
 import { ShopContext } from '../context/ShopContext';
-import { assets } from '../assets/assets';
 import RelatedProducts from '../components/RelatedProducts';
 
 const Product = () => {
@@ -52,18 +51,10 @@ const Product = () => {
         {/*--------product info */}
         <div className="flex-1">
           <h1 className='font-medium text-2xl mt-2'>{productData.name}</h1>
-          <div className="flex items-center gap-1 mt-2">
-            <img className='w-3' src={assets.star_icon} alt="" />
-            <img className='w-3' src={assets.star_icon} alt="" />
-            <img className='w-3' src={assets.star_icon} alt="" />
-            <img className='w-3' src={assets.star_icon} alt="" />
-            <img className='w-3' src={assets.star_dull_icon} alt="" />
-            <p className='pl-2'>(122)</p>
-          </div>
           <p className='mt-5 text-3xl font-medium'>{currency}{productData.price}</p>
           <p className='mt-5 text-gray-500 md:w-4/5'>{productData.description}</p>
-          <div className="flexflex-col gap-4 my-8">
-            <p>Select,Size</p>
+          <div className="flex flex-col gap-4 my-8">
+            <p>Select Size</p>
             <div className='flex gap-2'>
               {productData.sizes.map((item,index)=>(
                 <button onClick={()=>setSize(item)} className={`border py-2 px-4 bg-gray-100 ${item===size? 'border-orange-500 ':''}`} key={index}>{item}</button>
@@ -81,21 +72,17 @@ const Product = () => {
           </div>
         </div>
       </div>
-      {/*discritption and review section*/}
+      {/*description section*/}
       <div className='mt-20'>
         <div className='flex'>
-          <b className='border px-5 py-3 text-sm'>Discription</b>
-          <p className='border px-5 py-3 text-sm'>Reviews</p>
-
+          <b className='border px-5 py-3 text-sm'>Description</b>
         </div>
-        <div className='flex flex-col gap-4 border px-6 py-6 text-sm text-gray-500'>
-          <p>An e-commercewebsite is an online platform that facilitates the buyingand selling of products or services over the internet.it serves on a vurtual marcketplace whre bussiness and individuals  communicate their products ,interact whith costomers and conduct transportation whithout the need for phisycal precence.Ecommerce website havegained immence popularity due to their  </p>
-          <p>E-commerce website typicaly display products or services along with detaied description,images,price and any available variations(e.g sizes,colors).Each product usually </p>
-
+        <div className='flex flex-col gap-4 border px-6 py-6 text-sm text-gray-500 whitespace-pre-line'>
+          <p>{productData.description}</p>
         </div>
       </div>
-      {/*displayrelated products*/}
-      <RelatedProducts category={productData.category} subCategory={productData.subCategory}/>
+      {/*display related products*/}
+      <RelatedProducts productId={productData._id} category={productData.category} subCategory={productData.subCategory}/>
 
     </div>
   ):<div className='opacity-0'></div>

@@ -8,7 +8,7 @@ import { toast } from 'react-toastify'
 const PlaceOrder = () => {
 
   const [method, setMethod] = useState('cod');
-  const { navigate, backendUrl, token, cartItems, setCartItems, getCartAmount, delivery_fee, products } = useContext(ShopContext);
+  const { navigate, backendUrl, token, cartItems, setCartItems, products } = useContext(ShopContext);
 
   const [formData, setFormData] = useState({
     firstName: '', lastName: '', email: '', street: '',
@@ -31,15 +31,14 @@ const PlaceOrder = () => {
     event.preventDefault();
 
     try {
+      // Send only what was chosen. The server looks up prices and
+      // calculates the total itself.
       let orderItems = []
 
       for (const itemId in cartItems) {
         for (const size in cartItems[itemId]) {
-          if (cartItems[itemId][size] > 0) {
-            const itemInfo = products.find((product) => product._id === itemId)
-            if (itemInfo) {
-              orderItems.push({ ...itemInfo, size, quantity: cartItems[itemId][size] })
-            }
+          if (cartItems[itemId][size] > 0 && products.some((product) => product._id === itemId)) {
+            orderItems.push({ productId: itemId, size, quantity: cartItems[itemId][size] })
           }
         }
       }
@@ -51,8 +50,7 @@ const PlaceOrder = () => {
 
       const orderData = {
         address: formData,
-        items: orderItems,
-        amount: getCartAmount() + delivery_fee
+        items: orderItems
       }
 
       const response = await axios.post(backendUrl + '/api/order/place', orderData, { headers: { token } })

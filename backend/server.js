@@ -1,6 +1,7 @@
 import express from "express"
 import cors from "cors"
 import helmet from "helmet"
+import multer from "multer"
 import rateLimit from "express-rate-limit"
 import "dotenv/config"
 
@@ -10,6 +11,8 @@ import userRouter from "./routes/userRoute.js"
 import productRouter from "./routes/productRoute.js"
 import cartRouter from "./routes/cartRoute.js"
 import orderRouter from "./routes/orderRoute.js"
+import { ValidationError } from "./utils/validate.js"
+import { MAX_IMAGE_BYTES } from "./middleware/multer.js"
 
 const requiredEnv = ["MONGODB_URI", "JWT_SECRET", "ADMIN_EMAIL", "ADMIN_PASSWORD", "CLOUDINARY_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_SECRET_KEY"]
 const missingEnv = requiredEnv.filter((key) => !process.env[key])
@@ -22,17 +25,33 @@ if (missingEnv.length > 0) {
 const app = express()
 const port = process.env.PORT || 4000
 
+// How many reverse proxies (nginx) sit in front of this app. Needed so req.ip
+// is the real visitor and rate limits apply per visitor, not to everyone at
+// once. Default 1 = nginx, as in the README. Set TRUST_PROXY=0 if the app is
+// exposed directly to the internet with no proxy.
+const parseTrustProxy = (value = "1") => {
+    if (/^\d+$/.test(value)) return Number(value)
+    if (value === "true") return true
+    if (value === "false") return false
+    return value // e.g. "loopback" or a list of IPs
+}
+app.set("trust proxy", parseTrustProxy(process.env.TRUST_PROXY))
+
 await connectDB()
 await connectCloudinary()
 
-// Allowed origins for CORS (frontend + admin), comma-separated in env
+// Allowed origins for CORS (frontend + admin), comma-separated in env.
+// If none are set, refuse all cross-origin requests rather than allow all.
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || "").split(",").map((o) => o.trim()).filter(Boolean)
+if (allowedOrigins.length === 0) {
+    console.warn("ALLOWED_ORIGINS is empty: the store and admin websites will not be able to call this API.")
+}
 
 // Middlewares
 app.use(helmet())
-app.use(express.json())
+app.use(express.json({ limit: "100kb" }))
 app.use(cors({
-    origin: allowedOrigins.length > 0 ? allowedOrigins : true,
+    origin: allowedOrigins.length > 0 ? allowedOrigins : false,
     credentials: true
 }))
 
@@ -72,8 +91,22 @@ app.use((req, res) => {
 
 // Central error handler
 app.use((err, req, res, next) => {
-    console.error(err)
-    res.status(err.status || 500).json({ success: false, message: "Something went wrong" })
+    if (err instanceof ValidationError) {
+        return res.status(err.status).json({ success: false, message: err.message })
+    }
+    if (err instanceof multer.MulterError) {
+        const message = err.code === "LIMIT_FILE_SIZE"
+            ? `Each image must be ${MAX_IMAGE_BYTES / (1024 * 1024)} MB or smaller`
+            : "Invalid image upload"
+        return res.status(400).json({ success: false, message })
+    }
+
+    const status = err.status || err.statusCode || 500
+    if (status >= 500) console.error(err)
+    res.status(status).json({
+        success: false,
+        message: status < 500 ? "Invalid request" : "Something went wrong"
+    })
 })
 
 app.listen(port, () => console.log(`Server started on PORT: ${port}`))

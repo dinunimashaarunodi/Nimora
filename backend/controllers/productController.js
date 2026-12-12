@@ -1,49 +1,82 @@
 import fs from "fs"
 import { v2 as cloudinary } from "cloudinary"
 import productModel from "../models/productModel.js"
+import { CATEGORIES, SUB_CATEGORIES, SIZES, MAX_PRODUCT_PRICE } from "../config/shop.js"
+import {
+    ValidationError, handleError, requireString, requireObjectId, requireOneOf, roundMoney
+} from "../utils/validate.js"
+
+const parseSizes = (raw) => {
+    let sizes
+    try {
+        sizes = JSON.parse(raw)
+    } catch {
+        throw new ValidationError("Sizes are invalid")
+    }
+    if (!Array.isArray(sizes) || sizes.length === 0) {
+        throw new ValidationError("Select at least one size")
+    }
+    sizes.forEach((size) => requireOneOf(size, "Size", SIZES))
+    // Keep the standard S → XXL order and drop duplicates
+    return SIZES.filter((size) => sizes.includes(size))
+}
+
+const parsePrice = (raw) => {
+    const price = Number(raw)
+    if (typeof raw !== "string" || raw.trim() === "" || !Number.isFinite(price) || price <= 0 || price > MAX_PRODUCT_PRICE) {
+        throw new ValidationError(`Price must be a number above 0 and at most ${MAX_PRODUCT_PRICE}`)
+    }
+    return roundMoney(price)
+}
 
 // POST /api/product/add
 const addProduct = async (req, res) => {
+    const uploaded = Object.values(req.files || {}).flat()
+
     try {
-        const { name, description, price, category, subCategory, sizes, bestseller } = req.body
+        const body = req.body || {}
+        const name = requireString(body.name, "Product name", { max: 200 })
+        const description = requireString(body.description, "Description", { max: 5000 })
+        const price = parsePrice(body.price)
+        const category = requireOneOf(body.category, "Category", CATEGORIES)
+        const subCategory = requireOneOf(body.subCategory, "Sub category", SUB_CATEGORIES)
+        const sizes = parseSizes(body.sizes)
 
-        const image1 = req.files?.image1?.[0]
-        const image2 = req.files?.image2?.[0]
-        const image3 = req.files?.image3?.[0]
-        const image4 = req.files?.image4?.[0]
-
-        const images = [image1, image2, image3, image4].filter((item) => item !== undefined)
+        // Keep image1 → image4 order
+        const images = ["image1", "image2", "image3", "image4"]
+            .map((key) => req.files?.[key]?.[0])
+            .filter(Boolean)
 
         if (images.length === 0) {
-            return res.status(400).json({ success: false, message: "At least one product image is required" })
+            throw new ValidationError("At least one product image is required")
         }
 
         const imagesUrl = await Promise.all(
             images.map(async (item) => {
                 const result = await cloudinary.uploader.upload(item.path, { resource_type: "image" })
-                fs.unlink(item.path, () => {})
                 return result.secure_url
             })
         )
 
-        const product = new productModel({
+        await productModel.create({
             name,
             description,
-            price: Number(price),
+            price,
             category,
             subCategory,
-            sizes: JSON.parse(sizes),
-            bestseller: bestseller === "true",
+            sizes,
+            bestseller: body.bestseller === "true",
             image: imagesUrl,
             date: Date.now()
         })
 
-        await product.save()
         res.json({ success: true, message: "Product added" })
 
     } catch (error) {
-        console.log(error)
-        res.status(500).json({ success: false, message: "Something went wrong" })
+        handleError(res, error)
+    } finally {
+        // Always remove temp files, whether the upload worked or not
+        uploaded.forEach((file) => fs.unlink(file.path, () => {}))
     }
 }
 
@@ -53,34 +86,35 @@ const listProducts = async (req, res) => {
         const products = await productModel.find({})
         res.json({ success: true, products })
     } catch (error) {
-        console.log(error)
-        res.status(500).json({ success: false, message: "Something went wrong" })
+        handleError(res, error)
     }
 }
 
 // POST /api/product/single
 const singleProduct = async (req, res) => {
     try {
-        const { productId } = req.body
+        const productId = requireObjectId(req.body?.productId, "Product")
         const product = await productModel.findById(productId)
         if (!product) {
-            return res.status(404).json({ success: false, message: "Product not found" })
+            throw new ValidationError("Product not found", 404)
         }
         res.json({ success: true, product })
     } catch (error) {
-        console.log(error)
-        res.status(500).json({ success: false, message: "Something went wrong" })
+        handleError(res, error)
     }
 }
 
 // POST /api/product/remove
 const removeProduct = async (req, res) => {
     try {
-        await productModel.findByIdAndDelete(req.body.id)
+        const id = requireObjectId(req.body?.id, "Product")
+        const product = await productModel.findByIdAndDelete(id)
+        if (!product) {
+            throw new ValidationError("Product not found", 404)
+        }
         res.json({ success: true, message: "Product removed" })
     } catch (error) {
-        console.log(error)
-        res.status(500).json({ success: false, message: "Something went wrong" })
+        handleError(res, error)
     }
 }
 

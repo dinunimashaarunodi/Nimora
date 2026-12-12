@@ -6,6 +6,8 @@ Three apps in this repo:
 - `frontend/` — customer-facing store (React + Vite + Tailwind)
 - `admin/` — admin dashboard for managing products and orders (React + Vite + Tailwind)
 
+Project progress is tracked in [`docs/`](docs/): [roadmap](docs/ROADMAP.md), [changelog](docs/CHANGELOG.md) and [security audit](docs/SECURITY_AUDIT.md).
+
 ## Local development
 
 Each app needs its own `.env` (copy from the matching `.env.sample`).
@@ -21,7 +23,8 @@ Backend `.env` needs:
 - `JWT_SECRET` — any long random string
 - `ADMIN_EMAIL` / `ADMIN_PASSWORD` — credentials for logging into the admin dashboard
 - `CLOUDINARY_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_SECRET_KEY` — for product image uploads
-- `ALLOWED_ORIGINS` — comma-separated frontend origins allowed to call the API
+- `ALLOWED_ORIGINS` — comma-separated frontend origins allowed to call the API. If empty, all cross-origin requests are refused.
+- `TRUST_PROXY` — number of reverse proxies in front of the API (default `1` for nginx). Needed so rate limits apply per visitor. Use `0` if there is no proxy.
 
 Run each app:
 
@@ -100,7 +103,11 @@ Run locally: `node -e "console.log(require('crypto').randomBytes(48).toString('h
    }
    ```
    Then `sudo nginx -t && sudo systemctl reload nginx`.
-7. (Recommended) Point a domain at the Elastic IP and use Certbot for a free TLS cert, so the API is served over HTTPS.
+7. **(Required)** Point a domain at the Elastic IP and use Certbot for a free TLS cert, so the API is served over HTTPS. Passwords and login tokens are sent to the API, and the HTTPS sites on Vercel can't call an HTTP API anyway (browsers block it as mixed content):
+   ```
+   sudo apt install -y certbot python3-certbot-nginx
+   sudo certbot --nginx -d api.yourdomain.com
+   ```
 8. Add the instance's Elastic IP to MongoDB Atlas Network Access (see above).
 
 ### Frontend & Admin → Vercel
