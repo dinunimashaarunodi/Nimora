@@ -7,6 +7,8 @@ services:
     name: nimora-backend
     runtime: node
     plan: free
+    # Closest Render region to Sri Lanka and to the Atlas database (AWS Mumbai).
+    region: singapore
     rootDir: backend
     branch: main
     autoDeploy: true

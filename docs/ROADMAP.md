@@ -28,11 +28,14 @@ IDs like `S1` and `B2` point to findings in [SECURITY_AUDIT.md](SECURITY_AUDIT.m
 - [x] Prepare a Render deployment for the backend instead of AWS (`render.yaml`, [DEPLOY_RENDER.md](DEPLOY_RENDER.md))
 
 ### Go live (follow [DEPLOY_RENDER.md](DEPLOY_RENDER.md))
-- [ ] Merge `Nimasha` into `main` and push to GitHub — *waiting for owner's OK*
-- [ ] Guide steps 2–5: Atlas access, create the Render service, point both Vercel projects at it — *owner*
+- [x] Merge `Nimasha` into `main` and push to GitHub (PR #1, 2026-12-12). Vercel rebuilt both sites from `main`. **Checkout is down until the Render backend is live and Vercel points at it.**
+- [ ] Push the `render.yaml` region change (Singapore) to `main` — *before creating the Render service*
+- [x] Guide step 2: new Atlas project `Nimora`, free M0 cluster in **Mumbai**, user `nimora-render`
+- [ ] Reset the `nimora-render` password (it was posted in chat), and make sure Network Access allows access from anywhere — *owner*
+- [ ] Guide steps 3–5: Cloudinary keys, create the Render service, point both Vercel projects at it — *owner*
 - [ ] Guide step 6: check the IP setting with `/api/client-ip`, then remove `SHOW_CLIENT_IP` — *owner*
 - [ ] **S11** HTTPS for the backend — *automatic once it runs on Render*
-- [ ] Guide step 7: remove the old products with `npm run clear-products -- --yes`, from your own computer
+- [x] ~~Guide step 7: remove the old products~~ — not needed: the new database starts empty
 - [ ] Guide step 8: test the live shop (add product → sign up → cart → checkout → admin status change)
 - [ ] Add the new products with rupee prices through the admin dashboard — *owner*
 - [ ] **S15** Guide step 9: cut off the old EC2 backend by deleting the old Atlas database user. When AWS access is back: terminate EC2, release the Elastic IP, check billing.
@@ -90,3 +93,4 @@ _None right now._
 | 2026-12-12 | No newsletter discount: the "20% off" offer was removed. |
 | 2026-12-12 | "24/7 customer support" is accurate and stays. |
 | 2026-12-12 | Owner can't sign in to AWS: the backend moves to **Render** (free plan to start). Store and admin stay on Vercel. |
+| 2026-12-12 | Start with a **new, empty Atlas database**, created in **AWS Mumbai**. The backend runs in Render **Singapore**, the nearest Render region. |

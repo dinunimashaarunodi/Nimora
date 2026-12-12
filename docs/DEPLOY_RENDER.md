@@ -18,18 +18,38 @@ Owner ─────► Admin (Vercel) ───┘                        └�
 
 You need logins for: **GitHub**, **MongoDB Atlas**, **Cloudinary** and **Vercel**. You do **not** need AWS.
 
+**Cost: Rs. 0 with this setup.**
+- **Render web service:** free. `render.yaml` sets `plan: free`; without that line, a Blueprint defaults to a paid plan.
+- **Card prompt:** Render's site says no card is needed. Some accounts are still asked for one as an identity check. Render's support says that check is a small temporary charge (about $1) that is reversed. Adding a card does **not** move you to a paid plan. Before clicking **Apply** in step 4, check that the service shows the **Free** plan.
+- **MongoDB Atlas M0, Cloudinary free plan, Vercel Hobby:** all free. Note: Vercel's free Hobby plan is meant for personal, non-commercial use. It's fine for building and testing; check Vercel's terms (or move to Vercel Pro) before taking real customer orders.
+
 ---
 
 ## Step 1 — Put the latest code on GitHub
 
 Render and Vercel deploy from the `main` branch on GitHub. The newest work is on the `Nimasha` branch, so it must be merged into `main` and pushed. (Claude can do this when you say so.)
 
-## Step 2 — MongoDB Atlas: allow Render to connect
+## Step 2 — MongoDB Atlas: create a new, empty database
+
+**Decision (2026-12-12): start with a new database.** The old one couldn't be found under a "Nimora" name. The old live sites could never reach the backend (HTTP was blocked), so it most likely holds no real customers or orders, only the starter products being replaced. A new database also means the old AWS server can't touch the shop's data, and there are no old products to clear.
+
+Atlas is the online service that stores the shop's data: products, customers, orders, carts. Sign in at **cloud.mongodb.com**.
+
+**2a. Create the project and the free database**
+1. Top-left project menu → **New Project** → name it `Nimora` → **Create Project**.
+2. **Create** a cluster:
+   - Plan: **M0 (Free)**
+   - Provider: **AWS**
+   - Region: **Mumbai (ap-south-1)**, the closest to Sri Lanka (this is what Nimora uses). Singapore (ap-southeast-1) also works. The Render backend runs in Singapore, Render's nearest region to both.
+   - Name: `nimora`
+   - Click **Create Deployment**.
+
+**2b. Allow Render to connect**
 
 Render's free plan has no fixed IP address, so Atlas must accept connections from any IP. The database is still protected by its username and password.
 
-1. Atlas → your project → **Network Access** → **Add IP Address** → **Allow access from anywhere** (`0.0.0.0/0`) → Confirm.
-2. **Database Access** → **Add New Database User**:
+1. **Network Access** → **Add IP Address** → **Allow access from anywhere** (`0.0.0.0/0`) → Confirm.
+2. **Database Access** → **Add New Database User** (Atlas may show this as a pop-up right after creating the cluster):
    - Username: `nimora-render`
    - Password: click **Autogenerate Secure Password**, then **copy it somewhere safe**
    - Role: **Read and write to any database**
@@ -87,6 +107,8 @@ This makes sure login rate limits count each visitor separately (security item S
 
 ## Step 7 — Remove the old products (from your computer)
 
+> **Skip this step** if you created a new database in step 2. It is already empty. Keep it for later, when you want to clear a catalog.
+
 The free plan has no server terminal, so run the cleanup from this computer:
 
 1. Open `backend/.env` (it's empty now) and add:
@@ -114,11 +136,10 @@ The free plan has no server terminal, so run the cleanup from this computer:
 
 ## Step 9 — Cut off the old AWS backend (important)
 
-The old EC2 server may still be running **the old code, with the price bug** (S1), and it uses the **same database**. Until AWS access is back, cut it off from Atlas:
+The old EC2 server (`18.140.156.60`) is still running **the old code, with the price bug** (S1).
 
-- Atlas → **Database Access** → find the **old** database user (any user that is *not* `nimora-render`) → **Delete** (or **Edit → change password**).
-
-Do this **after** step 8 works. The old server can then no longer read or change your data.
+- **If you created a new database in step 2:** the old server only knows the *old* database, so it can't read or change the new shop's data. Nothing to do in Atlas. Just make sure the store and admin point at Render (step 5).
+- **If you reused the old database:** cut the old server off. Atlas → **Database Access** → find the **old** database user (any user that is *not* `nimora-render`) → **Delete** (or **Edit → change password**). Do this **after** step 8 works.
 
 When you get back into AWS:
 - **Terminate** the EC2 instance.

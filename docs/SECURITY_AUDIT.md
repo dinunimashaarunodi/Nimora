@@ -65,7 +65,7 @@ No endpoint checked the type or shape of incoming data. Effects:
 | S10 | Missing fields caused 500 errors (e.g. `password.length` with no password) | ✅ covered by S3 |
 | S11 | HTTPS was "recommended" in the README; it's required | 🚧 automatic once the backend runs on Render |
 | S12 | Atlas open to `0.0.0.0/0`; the free M0 cluster has no backups | ⬜ `0.0.0.0/0` accepted for now (Render's free plan has no fixed IP); use a strong, Render-only DB user; backups still open |
-| S15 | The old EC2 backend may still run pre-fix code (S1 price bug) against the same database | ⬜ delete the old Atlas DB user after the Render move; terminate EC2 when AWS access is back |
+| S15 | The old EC2 backend (`18.140.156.60`) **is still running pre-fix code** (S1 price bug) against the same database; confirmed 2026-12-12 | ⬜ delete the old Atlas DB user after the Render move; terminate EC2 when AWS access is back |
 | S13 | Unused `stripe`, `razorpay` and `nodemon` in production dependencies; `npm audit` not run | ⬜ |
 | S14 | Admin could save any text as an order status | ✅ fixed list of statuses |
 
