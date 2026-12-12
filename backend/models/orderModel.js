@@ -9,7 +9,17 @@ const orderItemSchema = new mongoose.Schema({
     price: { type: Number, required: true },
     image: { type: [String], default: [] },
     size: { type: String, required: true },
-    quantity: { type: Number, required: true }
+    quantity: { type: Number, required: true },
+    // true if stock was taken for this line, so cancelling knows to return it
+    stockDeducted: { type: Boolean, default: false }
+}, { _id: false })
+
+// The discount code used, as it was at the time of the order
+const orderDiscountSchema = new mongoose.Schema({
+    code: String,
+    type: { type: String, enum: ["percent", "fixed"] },
+    value: Number,
+    amount: Number          // rupees taken off the items
 }, { _id: false })
 
 const addressSchema = new mongoose.Schema({
@@ -27,12 +37,17 @@ const addressSchema = new mongoose.Schema({
 const orderSchema = new mongoose.Schema({
     userId: { type: String, required: true, index: true },
     items: { type: [orderItemSchema], required: true },
-    amount: { type: Number, required: true },
+    amount: { type: Number, required: true },        // what the customer pays
+    subtotal: { type: Number },                       // items, before discount
+    discount: { type: orderDiscountSchema, default: undefined },
+    deliveryFee: { type: Number, default: 0 },
     address: { type: addressSchema, required: true },
     status: { type: String, required: true, enum: ORDER_STATUSES, default: "Order Placed" },
     paymentMethod: { type: String, required: true },
     payment: { type: Boolean, required: true, default: false },
-    date: { type: Number, required: true }
+    date: { type: Number, required: true },
+    cancelledAt: { type: Number },
+    cancelledBy: { type: String, enum: ["customer", "admin"] }
 })
 
 const orderModel = mongoose.models.order || mongoose.model("order", orderSchema)

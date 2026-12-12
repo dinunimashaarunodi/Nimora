@@ -24,3 +24,6 @@ export const MAX_QUANTITY_PER_LINE = 20
 export const MAX_ORDER_LINES = 50
 
 export const MAX_PRODUCT_PRICE = 1_000_000
+
+// Highest stock number the admin can enter for one size
+export const MAX_STOCK = 100_000

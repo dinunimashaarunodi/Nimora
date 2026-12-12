@@ -1,34 +1,32 @@
 import React, { useContext, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ShopContext } from '../context/ShopContext'
 import Title from '../components/Title';
 import axios from 'axios'
+import { formatMoney, formatDate, orderNumber, statusStyle } from '../utils/format'
+import VerifyEmailBanner from '../components/VerifyEmailBanner'
+import usePageMeta from '../utils/usePageMeta'
 
 const Orders = () => {
-  const { currency, backendUrl, token, navigate } = useContext(ShopContext);
-  const [orderItems, setOrderItems] = useState([]);
+  usePageMeta('My orders')
+  const { currency, backendUrl, token, navigate, handleExpiredLogin } = useContext(ShopContext);
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
-  const loadOrderData = async () => {
+  const loadOrders = async () => {
+    if (!token) return;
+    setLoading(true)
+    setFailed(false)
     try {
-      if (!token) return;
-
       const response = await axios.post(backendUrl + '/api/order/userorders', {}, { headers: { token } })
-      if (response.data.success) {
-        let allItems = []
-        response.data.orders.forEach((order) => {
-          order.items.forEach((item) => {
-            allItems.push({
-              ...item,
-              status: order.status,
-              payment: order.payment,
-              paymentMethod: order.paymentMethod,
-              date: order.date
-            })
-          })
-        })
-        setOrderItems(allItems.reverse())
-      }
+      if (response.data.success) setOrders(response.data.orders)
     } catch (error) {
       console.log(error)
+      if (error.response?.status === 401) return handleExpiredLogin()
+      setFailed(true)
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -37,7 +35,7 @@ const Orders = () => {
       navigate('/login')
       return
     }
-    loadOrderData()
+    loadOrders()
   }, [token])
 
   return (
@@ -45,36 +43,47 @@ const Orders = () => {
       <div className='text-2xl'>
         <Title text1={'MY'} text2={' ORDERS'} />
       </div>
-      <div>{
-        orderItems.length === 0
-          ? <p className='py-8 text-gray-500'>You have no orders yet.</p>
-          : orderItems.map((item, index) => (
-            <div key={index} className='py-4 border-t text-gray-700 flex flex-col md:flex-row md:items-center justify-between gap-4'>
-              <div className='flex items-start gap-6 text-sm'>
-                <img className='w-16 sm:w-20' src={item.image[0]} alt='' />
-                <div>
-                  <p className='sm:text-base font-medium'>{item.name}</p>
-                  <div className='flex items-center gap-3 mt-2 text-base text-gray-700'>
-                    <p className='text-lg'>{currency}{item.price}</p>
-                    <p>Quantity: {item.quantity}</p>
-                    <p>Size: {item.size}</p>
-                  </div>
-                  <p className='mt-2'>Date: <span className='text-gray-400'>{new Date(item.date).toDateString()}</span></p>
+      <VerifyEmailBanner />
+
+      {loading && <p className='py-8 text-gray-500'>Loading your orders…</p>}
+      {!loading && failed && (
+        <p className='py-8 text-gray-500'>
+          We couldn't load your orders. <button type='button' onClick={loadOrders} className='underline'>Try again</button>
+        </p>
+      )}
+      {!loading && !failed && orders.length === 0 && (
+        <div className='py-8 text-gray-500'>
+          <p>You have no orders yet.</p>
+          <Link to='/collection' className='inline-block mt-4 underline'>Start shopping</Link>
+        </div>
+      )}
+
+      <div className='flex flex-col gap-4 mt-6'>
+        {!loading && orders.map((order) => {
+          const itemCount = order.items.reduce((sum, item) => sum + item.quantity, 0)
+          return (
+            <Link key={order._id} to={`/orders/${order._id}`}
+              className='block border p-4 sm:p-5 text-gray-700 hover:border-gray-400 transition-colors'>
+              <div className='flex flex-wrap items-center justify-between gap-2'>
+                <div className='text-sm'>
+                  <span className='font-medium text-gray-900'>Order {orderNumber(order._id)}</span>
+                  <span className='text-gray-400'> · {formatDate(order.date)}</span>
                 </div>
+                <span className={`text-xs font-medium px-2 py-1 rounded ${statusStyle(order.status)}`}>{order.status}</span>
               </div>
-              <div className='md:w-1/2 flex justify-between'>
-                <div className='flex items-center gap-2'>
-                  <p className='min-w-2 h-2 rounded-full bg-green-500'></p>
-                  <p className='text-sm md:text-base'>{item.status}</p>
-
-                </div>
-                <button onClick={loadOrderData} className='border px-4 py-2 text-sm font-medium rounded-sm'>Track Order</button>
-
+              <div className='flex items-center gap-2 mt-4 overflow-hidden'>
+                {order.items.slice(0, 4).map((item) => (
+                  <img key={`${item.productId || item._id}-${item.size}`} src={item.image?.[0]} alt={item.name} className='w-12 h-12 sm:w-14 sm:h-14 object-cover bg-gray-50' />
+                ))}
+                {order.items.length > 4 && <span className='text-sm text-gray-500'>+{order.items.length - 4} more</span>}
               </div>
-
-            </div>
-          ))
-      }
+              <div className='flex flex-wrap items-center justify-between gap-2 mt-4 text-sm'>
+                <span>{itemCount} {itemCount === 1 ? 'item' : 'items'} · <b>{currency}{formatMoney(order.amount)}</b></span>
+                <span className='underline'>View details</span>
+              </div>
+            </Link>
+          )
+        })}
       </div>
     </div>
   )

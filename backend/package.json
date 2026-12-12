@@ -4,12 +4,13 @@
   "main": "server.js",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=20.19"
   },
   "scripts": {
     "start": "node server.js",
     "server": "nodemon server.js",
-    "clear-products": "node scripts/clearProducts.js"
+    "clear-products": "node scripts/clearProducts.js",
+    "test": "node tests/unit.test.mjs && node tests/images.test.mjs && node tests/stock-orders.test.mjs && node tests/accounts-email.test.mjs && node tests/account-stats-seo.test.mjs && node tests/coupons-reviews.test.mjs"
   },
   "author": "",
   "license": "ISC",
@@ -23,11 +24,17 @@
     "express-rate-limit": "^8.6.2",
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.2",
-    "mongoose": "^8.13.2",
+    "mongoose": "^9.13.4",
     "multer": "^1.4.5-lts.2",
-    "nodemon": "^3.1.9",
-    "razorpay": "^2.9.6",
-    "stripe": "^18.0.0",
     "validator": "^13.15.0"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^12.0.0",
+    "nodemon": "^3.1.14"
+  },
+  "config": {
+    "mongodbMemoryServer": {
+      "version": "8.2.6"
+    }
   }
 }

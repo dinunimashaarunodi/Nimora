@@ -2,15 +2,15 @@ import React, { useContext } from 'react'
 import { ShopContext } from '../context/ShopContext'
 import Title from './Title';
 
-// 1250 -> "1,250.00"
-const formatMoney = (value) =>
-    value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+import { formatMoney } from '../utils/format';
 
-const CartTotal = () => {
+// discount: { code, amount } from a checked discount code (checkout only)
+const CartTotal = ({ discount = null }) => {
 
     const {currency,delivery_fee,getCartAmount}=useContext(ShopContext);
     const subtotal = getCartAmount();
-    const total = subtotal === 0 ? 0 : subtotal + delivery_fee;
+    const discountAmount = discount ? Math.min(discount.amount, subtotal) : 0;
+    const total = subtotal === 0 ? 0 : subtotal - discountAmount + delivery_fee;
 
   return (
     <div className='w-full'>
@@ -24,6 +24,13 @@ const CartTotal = () => {
 
             </div>
             <hr/>
+            {discountAmount > 0 && <>
+            <div className='flex justify-between text-green-700'>
+                <p>Discount ({discount.code})</p>
+                <p>−{currency}{formatMoney(discountAmount)}</p>
+            </div>
+            <hr/>
+            </>}
             <div className='flex justify-between'>
                 <p>Shipping Fee</p>
                 <p>{currency}{formatMoney(delivery_fee)}</p>

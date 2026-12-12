@@ -1,9 +1,14 @@
 import { NavLink } from 'react-router-dom'
 
 const links = [
+  { to: '/dashboard', label: 'Dashboard' },
   { to: '/add', label: 'Add Items' },
   { to: '/list', label: 'List Items' },
   { to: '/orders', label: 'Orders' },
+  { to: '/discounts', label: 'Discounts', short: '%' },
+  { to: '/reviews', label: 'Reviews', short: '★' },
+  { to: '/messages', label: 'Messages' },
+  { to: '/subscribers', label: 'Subscribers' },
 ]
 
 const Sidebar = () => {
@@ -24,7 +29,7 @@ const Sidebar = () => {
           >
             <span className="hidden sm:inline">{link.label}</span>
             <span className="mx-auto block text-center sm:hidden">
-              {link.label.charAt(0)}
+              {link.short || link.label.charAt(0)}
             </span>
           </NavLink>
         ))}

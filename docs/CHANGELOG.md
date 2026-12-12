@@ -5,6 +5,196 @@ IDs (`S1`, `B2`, …) refer to [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
 
 ---
 
+## 2026-12-12 — Phase 3 (part 2): discount codes and product reviews
+
+**Discount codes** (admin → **Discounts**, `/api/coupon/*`)
+- Two kinds, as decided: **% off** (1–90%, with an optional maximum in rupees) and **a fixed amount off** (e.g. Rs. 300). There is no free-delivery code: discounts come off the items only, and the Rs. 350 delivery fee is always charged.
+- Optional settings: minimum order (items total), last day it works (end of that day, Sri Lanka time), total number of uses, uses per customer (default 1; cancelled orders don't count), a private note.
+- The admin list shows each code's status (Active / Off / Expired / Used up), how often it was used, and how many rupees it has given away. Codes can be edited, turned off or deleted; a code that has been used can't be renamed. Past orders keep their own copy of the discount.
+- **Checkout:** an "Apply" box checks the code on the server and shows the discount before ordering. The server checks again when the order is placed and works out the price itself. If two customers take the last use of a code at the same time, only one gets it.
+- Cancelling an order (by the customer or the admin) gives the use back to the code.
+- The discount shows on the order page, in the admin order list and in order emails.
+- Rate limit: 20 code checks per 15 minutes per visitor, so codes can't be guessed by trying many.
+
+**Product reviews**
+- **Only customers whose order was delivered** can review that product (decided by the owner). One review per customer per product; they can edit or delete it. A delivered order's page has a "Write a review" link for each item.
+- Reviews show **straight away** in the store, under a new **Reviews** tab on the product page, with the average, a 5-to-1 star breakdown and "✓ Verified buyer". The customer's name is shown as first name + initial (e.g. "Nimasha A.").
+- Stars and the review count also show under the product name and on product cards.
+- Admin → **Reviews**: see every review (filter by 1–2 stars or hidden), **Hide** (removed from the store and the rating) or **Delete**.
+- Deleting a product deletes its reviews. Rate limit: 20 review saves per hour per visitor.
+
+**Checks:** a new test file (`backend/tests/coupons-reviews.test.mjs`) covers code rules, limits, the last-use race, cancellation, totals and the delivered-only rule. All 6 test files pass; the real server was also started and the new routes checked. Store and admin build cleanly.
+
+---
+
+## 2026-12-12 — Phase 3 (part 1): dashboard, SEO, profile, wishlist, automatic tests
+
+**Sales dashboard** (admin home page, `GET /api/order/stats`)
+- **Main figure: sales in the last 30 days.** Next to it:
+  - today, the last 7 days, and the average order
+  - items sold
+  - cash collected (Delivered orders only, since payment is cash on delivery)
+  - customers, and new customers in the last 30 days
+- **Daily sales chart** for 30 days, with hover details and a "Show table" view.
+- **Best sellers** (30 days), **low stock** (sizes with 5 or fewer left, each linking to Edit), and order counts by status.
+- **"Needs attention" box:**
+  - new orders to pack
+  - unread messages
+  - low stock
+  - products with no stock entered
+- Days follow Sri Lanka time. Cancelled orders never count as sales.
+
+**SEO and link previews**
+- **Every store page sets its own title and description** (e.g. "Linen Shirt | Nimora", using the product's own description), so Google shows useful results.
+- **`/sitemap.xml`** lists the main pages and every product (made by the backend, and served on the store address through `frontend/vercel.json`). **`robots.txt`** points to it and keeps personal pages (cart, orders, login…) out of search results.
+- **Link previews:** when a product link is shared on WhatsApp, Facebook, Telegram and similar apps, the preview shows the product name, price, description and photo (`/share/product/:id`). People who open the link go straight to the normal product page.
+  - Other links show a new 1200×630 share image made from the landing picture (`og-image.jpg`, 58 KB).
+  - **Limitation on Render's free plan:** if the backend is asleep, the app may give up before it wakes (about a minute), and show no preview.
+- **If the shop gets its own domain:** `https://nimora-two.vercel.app` is written in `frontend/index.html` and `frontend/public/robots.txt`, and the backend address is in `frontend/vercel.json`. Change them then.
+
+**Customer accounts**
+- **My Profile** (`/profile`):
+  - change your name
+  - see whether your email is confirmed
+  - see and delete saved addresses
+  - change your password (logs out other devices; you stay logged in)
+- **Saved addresses** (up to 5): at checkout, choose a saved address with one tap. "Save this address for next time" is ticked by default; duplicates aren't saved twice, and a full address book never stops an order.
+- **Wishlist:** a ♡ on every product card and a SAVE button on the product page, plus the `/wishlist` page. It's saved on the account, so it needs a login (guests are asked to log in). Deleted products drop out automatically. Limit: 100.
+- **Menus:** the account menu now has My Profile, Orders, Wishlist and Logout. The phone menu also gained My Profile, My Orders, Wishlist and Login/Logout, which were missing on phones.
+
+**Security fix:** logging out other devices after a password change or reset now uses a **version number** on the account instead of a time. Before, a login made in the *same second* as the change could survive it; a new test caught this. Existing logins keep working.
+
+**Automatic tests in the project**
+- The tests that lived only on this computer are now in `backend/tests/` (5 files). Run them with `npm test` in `backend`; they use a temporary MongoDB that is downloaded the first time.
+- **GitHub Actions** (`.github/workflows/ci.yml`) runs them on every push and pull request. It also runs security audits, and builds and lints the store and admin. **A red ✗ on GitHub means something broke.** It doesn't deploy anything.
+- **New tests** cover:
+  - profile, password change and sessions
+  - saved addresses: limits, duplicates, editing, checkout saving
+  - wishlist, including deleted products
+  - all dashboard numbers
+  - sitemap and preview pages, including escaping
+
+  All 5 test files pass. Also checked over real HTTP: the dashboard is admin-only, an old login is refused after a password change, and the sitemap and preview pages answer. Both apps build; no new lint warnings. *Not yet pushed.*
+
+---
+
+## 2026-12-12 — Phase 2: emails, password reset, contact form, newsletter
+
+**Decisions (owner):**
+- No domain for now, so emails go through **Brevo** (free, 300 a day), sent from the shop Gmail. Render's free plan blocks SMTP, so Gmail can't send directly.
+- Policies will be written later.
+- The newsletter and contact form should work.
+
+**Emails** (`backend/utils/mailer.js`, `emailTemplates.js`)
+- **Brevo is called from the backend.** Email is **optional**: without `BREVO_API_KEY` and `MAIL_FROM`, every email is skipped and logged, and the shop works as before. A failing or slow Brevo never breaks checkout or sign-up: emails are sent in the background with a 10-second limit.
+- **Customers get:**
+  - email confirmation at sign-up and password reset
+  - "password changed" notice
+  - order received, with items, total and address
+  - Shipped, Out for delivery, Delivered and Cancelled updates ("Packing" is skipped to keep emails few)
+- **The owner gets** (at `ORDER_NOTIFY_EMAIL`) new orders, customer cancellations and contact messages. Replying to a contact email goes to the customer.
+- **Safety:**
+  - All customer text in emails is escaped.
+  - Logs show only the start of addresses (`di…@gmail.com`).
+- **Setup steps for the owner:** [DEPLOY_RENDER.md → Turn on emails](DEPLOY_RENDER.md#turn-on-emails-brevo-free).
+
+**Password reset** (`/forgot-password`, `/reset-password`)
+- "Forgot your password?" on the login page now works.
+- The link is valid for **30 minutes** and works once. Only a hash of its secret is stored, so a database leak doesn't hand out working links.
+- **The answer is always the same**, whether or not an account exists, so the form can't be used to find out who's a customer.
+- **Limits:** 5 requests an hour per visitor, and one email a minute per account.
+- **A reset logs out every other device:** login tokens issued before the change stop working. The customer is logged in on the device they reset from. The secret is removed from the address bar as soon as the page opens.
+
+**Email confirmation (S9)**
+- New accounts get a "Confirm your email" link, valid 24 hours.
+- My Orders shows a reminder with **Send link again** until the email is confirmed.
+- A password reset also confirms the email.
+- **Not required to order:** the shop is cash on delivery and phones customers, so confirmation only makes sure order emails and password reset reach them. It can be made required later.
+
+**Login sessions**
+- The login check (`middleware/auth.js`) now also refuses tokens of deleted accounts, and tokens issued before the last password change.
+
+**Contact form and newsletter**
+- **Contact page:** a form (name, email, optional phone, message). Messages are saved, and they appear in the new admin page **Messages**: new/read, reply by email, call, delete. The owner is also emailed if email is set up.
+- **Newsletter box** (Home, About, Contact) now saves the email. New admin page **Subscribers**: list, remove, **Copy all emails**, and **Download CSV** to import into Brevo when you want to send a newsletter.
+- **Spam protection:**
+  - a hidden field that bots fill in, whose submissions are quietly dropped
+  - 10 form sends an hour per visitor
+  - length limits on every field
+- New endpoints:
+  - `POST /api/contact`
+  - `POST /api/newsletter/subscribe`
+  - admin-only list, read and remove endpoints
+
+**Tests:** new real-database tests (16 emails captured through a fake Brevo). They cover:
+- sign-up, confirmation and resend limits
+- password reset: same answer for unknown emails, expiry, single use, old sessions logged out
+- order, status and cancellation emails, and HTML escaping
+- newsletter duplicates and bots; contact validation, bots and read/delete
+- email turned off, and Brevo failing
+
+Also checked over real HTTP: the admin-only lists refuse customers, and the rate limits trigger at the 6th reset and the 11th form send. All earlier tests still pass. Both apps build, with no new lint warnings. *Not yet pushed.*
+
+---
+
+## 2026-12-12 — Phase 2: stock, editing products, order pages
+
+**Stock per size**
+- **Stock count for each size.** Each product can now store how many are left in each size (e.g. S 4, M 0, L 12). The admin "Add" and "Edit" forms have a stock box for every size chosen.
+- **Stock is reserved when an order is placed.** The server reserves it in one database step per item, so two customers can't buy the last piece at the same time. If any item in an order is short, nothing is taken and the customer sees which item and how many are left.
+- **Cancelling an order returns its stock.** Each order item records whether stock was taken, so stock is never returned twice.
+- **Products added before this change, with no stock entered, still sell without limits.** The admin list marks them "Not set: edit to add stock".
+- **Store:** sold-out sizes are greyed out and crossed through, and "Only 3 left" shows when 5 or fewer remain. Product cards get a **SOLD OUT** badge, and the add button changes to SOLD OUT when every size is gone. The cart and checkout check stock too, and adding to the cart is refused when there isn't enough.
+
+**Admin**
+- **Edit products** (`/edit/:id`, new **Edit** button in the list). You can change any field, replace any of the 4 images and update stock. Replaced images are deleted from Cloudinary, unless an old order still shows them. Backend: `POST /api/product/update`.
+- **Product list:**
+  - search box
+  - stock per size, coloured red at 0 and orange at 5 or fewer, plus a "Sold out" badge
+  - a confirmation before deleting; one click no longer deletes
+- **Orders page:**
+  - status filter with counts
+  - search by name, phone, order number, city or product
+  - the short order number the customer also sees (e.g. `#1A2B3C4D`)
+  - a coloured status label, and a tap-to-call phone number
+  - totals formatted as `Rs. 1,250.00`
+- **Cancelling an order in the admin** asks for confirmation, because it returns the stock and can't be undone. A cancelled order can't be changed afterwards; it shows "Cancelled by customer/admin" and when.
+
+**Customers**
+- **Order detail page** (`/orders/:orderId`):
+  - progress steps
+  - items, total and delivery address
+  - the shop's phone number for changes
+- After checkout, customers go straight to their new order's page. "My Orders" is now a list of cards that open the detail page.
+- **Customers can cancel** while the status is still "Order Placed". After that, the page tells them to call the shop. Backend: `POST /api/order/detail` and `POST /api/order/cancel`.
+- **Guest cart is kept (B3).** Items added before logging in are saved in the browser and merged into the account cart on login. Quantities are capped at 20 per item and by stock, and invalid items are dropped. Backend: `POST /api/cart/merge`.
+- **Empty and error states:**
+  - "New collection coming soon" when there are no products
+  - a "Try again" button if the products can't load
+  - a loading message while they load
+  - "This product is no longer available" for deleted products
+- **Delivery fee comes from the server.** New `GET /api/config` returns the delivery fee and the 20-per-item limit, so the store no longer relies on its own copy.
+
+**Tests:** new integration tests against a real MongoDB (in-memory). They cover:
+- stock reserve and release
+- two buyers racing for the last item
+- rollback when one line fails
+- customer and admin cancellation, cancelling twice, and changing a cancelled order
+- product edit with image replacement
+- guest-cart merge
+
+The earlier Phase 1 and image tests still pass. The store and admin build with no lint warnings. *Not yet pushed.*
+
+**Dependencies and security (S13):**
+- Removed the unused `stripe` and `razorpay` packages and the unused payment logos; `nodemon` is now a development-only tool.
+- **Upgraded Mongoose 8 → 9** (MongoDB driver 6.20 → 7.9). The old driver had a *high* advisory: under timeouts, one request could receive another user's database reply. It also had a *critical* one: the `mongodb+srv` lookup could be redirected outside the expected domain. Mongoose 8 has no fixed release. Node 20.19 or newer is now required (Render uses 22).
+- `npm audit fix` in all three apps. **0 vulnerabilities in what runs live** (backend production packages, store, admin). Two moderate warnings remain in `nodemon`, which only runs on a developer's computer.
+- Re-checked after the upgrade: all tests pass, and the real server starts against a test database and answers `/`, `/api/config` and the product list. CORS still works, and a `{"$gt": ""}` login attempt is refused.
+
+**Deploy note:** the store calls the new backend routes (`/api/config`, `/api/cart/merge`, `/api/order/detail`, `/api/order/cancel`), so deploy the backend together with the store and admin. Render and Vercel both deploy from `main`, so one push does it.
+
+---
+
 ## 2026-12-12 — "Add to cart" feedback
 
 **Problem reported by the owner:** clicking "ADD TO CART" showed nothing on screen. The item was added, but the only sign was the tiny cart counter (8 px text). The selected size was shown only by a faint orange border.

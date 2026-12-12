@@ -8,7 +8,14 @@ const productSchema = new mongoose.Schema({
     category: { type: String, required: true },
     subCategory: { type: String, required: true },
     sizes: { type: Array, required: true },
+    // How many are in stock for each size, e.g. { S: 4, M: 0, L: 12 }.
+    // A product saved without any stock entries is "not tracked" (unlimited);
+    // see utils/stock.js.
+    stock: { type: Map, of: Number, default: undefined },
     bestseller: { type: Boolean, default: false },
+    // Kept up to date from visible reviews (controllers/reviewController.js)
+    ratingAverage: { type: Number, default: 0 },
+    ratingCount: { type: Number, default: 0 },
     date: { type: Number, required: true }
 })
 

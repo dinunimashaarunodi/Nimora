@@ -1,0 +1,190 @@
+// Run: npm test (from the backend folder)
+// Integration tests for Phase 2 against a real (in-memory) MongoDB.
+
+import assert from "node:assert/strict"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { createRequire } from "node:module"
+import { pathToFileURL, fileURLToPath } from "node:url"
+
+const require = createRequire(import.meta.url)
+const { MongoMemoryReplSet } = require("mongodb-memory-server")
+
+// The backend folder (this file is in backend/tests)
+const root = fileURLToPath(new URL("..", import.meta.url)).replace(/[\\/]$/, "")
+const imp = (p) => import(pathToFileURL(path.join(root, p)).href)
+
+process.env.CLOUDINARY_NAME = "test"
+const mongoose = (await imp("node_modules/mongoose/index.js")).default
+await imp("config/db.js") // sanitizeFilter on
+const { v2: cloudinary } = await imp("node_modules/cloudinary/cloudinary.js")
+const productModel = (await imp("models/productModel.js")).default
+const orderModel = (await imp("models/orderModel.js")).default
+const userModel = (await imp("models/userModel.js")).default
+const product = await imp("controllers/productController.js")
+const cart = await imp("controllers/cartController.js")
+const order = await imp("controllers/orderController.js")
+
+const rs = await MongoMemoryReplSet.create({ replSet: { count: 1 } })
+await mongoose.connect(rs.getUri(), { dbName: "test" })
+
+let uploads = 0
+const deleted = []
+cloudinary.uploader.upload = async () => ({ secure_url: `https://res.cloudinary.com/test/image/upload/v1/img${++uploads}.png` })
+cloudinary.api.delete_resources = async (ids) => { deleted.push(...ids) }
+
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "nimora-test-"))
+const fakeFile = (name) => { const p = path.join(tmpDir, `${name}-${Math.random()}.png`); fs.writeFileSync(p, "x"); return { path: p } }
+
+const call = async (fn, req) => {
+  const res = { code: 200, body: null, status(c) { this.code = c; return this }, json(b) { this.body = b; return this } }
+  await fn({ body: {}, ...req }, res)
+  return res
+}
+const ok = (res, msg) => assert.equal(res.code, 200, `${msg}: ${res.code} ${JSON.stringify(res.body)}`)
+const fails = (res, code, re, msg) => {
+  assert.equal(res.code, code, `${msg}: expected ${code}, got ${res.code} ${JSON.stringify(res.body)}`)
+  if (re) assert.match(res.body.message, re, msg)
+}
+const address = { firstName: "A", lastName: "B", email: "a@b.com", street: "1 Main St", city: "Matara", state: "Southern", zipcode: "81000", country: "Sri Lanka", phone: "0764801658" }
+const stockOf = async (id, size) => (await productModel.findById(id)).stock?.get(size)
+
+// ---------- Add product with stock ----------
+const base = { name: "Linen Shirt", description: "Soft", price: "2500", category: "Men", subCategory: "Topwear", sizes: '["S","M"]', bestseller: "false" }
+fails(await call(product.addProduct, { body: { ...base, stock: '{"S":3}' }, files: { image1: [fakeFile("a")] } }), 400, /stock for size M/, "missing size stock")
+fails(await call(product.addProduct, { body: { ...base, stock: '{"S":3,"M":-1}' }, files: { image1: [fakeFile("a")] } }), 400, /stock for size M/, "negative stock")
+fails(await call(product.addProduct, { body: { ...base, stock: '{"S":3,"M":1.5}' }, files: { image1: [fakeFile("a")] } }), 400, /stock for size M/, "decimal stock")
+fails(await call(product.addProduct, { body: { ...base, stock: "nope" }, files: { image1: [fakeFile("a")] } }), 400, /Stock is invalid/, "bad json")
+const f1 = fakeFile("a")
+ok(await call(product.addProduct, { body: { ...base, stock: '{"S":3,"M":2,"XL":9}' }, files: { image1: [f1], image2: [fakeFile("b")] } }), "add product")
+for (let i = 0; i < 50 && fs.existsSync(f1.path); i++) await new Promise((r) => setTimeout(r, 20))
+assert.ok(!fs.existsSync(f1.path), "temp file removed")
+const shirt = await productModel.findOne({ name: "Linen Shirt" })
+assert.deepEqual(Object.fromEntries(shirt.stock), { S: 3, M: 2 }, "only chosen sizes stored")
+const SHIRT = String(shirt._id)
+
+// untracked product (old admin: no stock field)
+ok(await call(product.addProduct, { body: { ...base, name: "Old Tee", sizes: '["L"]' }, files: { image1: [fakeFile("c")] } }), "add untracked")
+const TEE = String((await productModel.findOne({ name: "Old Tee" }))._id)
+
+// list exposes stock for the store
+const list = await call(product.listProducts, {})
+assert.deepEqual(JSON.parse(JSON.stringify(list.body.products.find((p) => p.name === "Linen Shirt").stock)), { S: 3, M: 2 })
+
+// ---------- Users ----------
+const u1 = String((await userModel.create({ name: "U1", email: "u1@x.com", password: "h" }))._id)
+const u2 = String((await userModel.create({ name: "U2", email: "u2@x.com", password: "h" }))._id)
+
+// ---------- Cart respects stock ----------
+ok(await call(cart.addToCart, { userId: u1, body: { itemId: SHIRT, size: "M" } }), "add 1")
+ok(await call(cart.addToCart, { userId: u1, body: { itemId: SHIRT, size: "M" } }), "add 2")
+fails(await call(cart.addToCart, { userId: u1, body: { itemId: SHIRT, size: "M" } }), 409, /Only 2 left/, "add 3 > stock")
+fails(await call(cart.updateCart, { userId: u1, body: { itemId: SHIRT, size: "S", quantity: 4 } }), 409, /Only 3 left/, "update > stock")
+ok(await call(cart.updateCart, { userId: u1, body: { itemId: SHIRT, size: "S", quantity: 3 } }), "update = stock")
+for (let i = 0; i < 25; i++) await call(cart.addToCart, { userId: u1, body: { itemId: TEE, size: "L" } })
+assert.equal((await userModel.findById(u1)).cartData[TEE].L, 20, "untracked capped by 20 limit only")
+
+// ---------- Place order takes stock ----------
+let r = await call(order.placeOrder, { userId: u1, body: { address, items: [{ productId: SHIRT, size: "M", quantity: 1 }, { productId: SHIRT, size: "M", quantity: 1 }, { productId: TEE, size: "L", quantity: 2 }] } })
+ok(r, "place order")
+assert.equal(r.body.amount, 2500 * 2 + 2500 * 2 + 350, "duplicate lines combined, fee added")
+assert.equal(await stockOf(SHIRT, "M"), 0, "M stock taken")
+let o1 = await orderModel.findById(r.body.orderId)
+assert.equal(o1.items.length, 2)
+assert.equal(o1.items.find((i) => i.size === "M").stockDeducted, true)
+assert.equal(o1.items.find((i) => i.size === "L").stockDeducted, false)
+assert.equal(o1.deliveryFee, 350)
+assert.deepEqual((await userModel.findById(u1)).cartData, {}, "cart cleared")
+
+// out of stock now
+fails(await call(order.placeOrder, { userId: u2, body: { address, items: [{ productId: SHIRT, size: "M", quantity: 1 }] } }), 409, /out of stock/, "M sold out")
+fails(await call(cart.addToCart, { userId: u2, body: { itemId: SHIRT, size: "M" } }), 409, /out of stock/, "cart sold out")
+
+// ---------- Race: two buyers, one item left ----------
+await productModel.updateOne({ _id: SHIRT }, { $set: { "stock.S": 1 } })
+const race = await Promise.all([u1, u2].map((uid) => call(order.placeOrder, { userId: uid, body: { address, items: [{ productId: SHIRT, size: "S", quantity: 1 }] } })))
+assert.deepEqual(race.map((x) => x.code).sort(), [200, 409], `exactly one wins: ${race.map((x) => x.code)}`)
+assert.equal(await stockOf(SHIRT, "S"), 0, "never negative")
+
+// ---------- Rollback: second line fails after first was taken ----------
+const p2 = await productModel.create({ name: "Cap", description: "d", price: 500, image: ["https://res.cloudinary.com/test/image/upload/v1/cap.png"], category: "Men", subCategory: "Topwear", sizes: ["S"], stock: { S: 1 }, date: Date.now() })
+const p3 = await productModel.create({ name: "Socks", description: "d", price: 200, image: ["https://res.cloudinary.com/test/image/upload/v1/socks.png"], category: "Men", subCategory: "Topwear", sizes: ["S"], stock: { S: 2 }, date: Date.now() })
+const both = [{ productId: String(p3._id), size: "S", quantity: 1 }, { productId: String(p2._id), size: "S", quantity: 1 }]
+const rb = await Promise.all([u1, u2].map((uid) => call(order.placeOrder, { userId: uid, body: { address, items: both } })))
+assert.deepEqual(rb.map((x) => x.code).sort(), [200, 409], `one order fails: ${rb.map((x) => x.code)}`)
+assert.equal(await stockOf(p3._id, "S"), 1, "socks taken by the failed order were returned")
+assert.equal(await stockOf(p2._id, "S"), 0)
+
+// ---------- Customer cancel ----------
+await productModel.updateOne({ _id: SHIRT }, { $set: { "stock.M": 5 } })
+r = await call(order.placeOrder, { userId: u1, body: { address, items: [{ productId: SHIRT, size: "M", quantity: 2 }, { productId: TEE, size: "L", quantity: 1 }] } })
+ok(r, "order to cancel")
+const cancelId = String(r.body.orderId)
+assert.equal(await stockOf(SHIRT, "M"), 3)
+fails(await call(order.cancelOrder, { userId: u2, body: { orderId: cancelId } }), 404, /not found/, "other user can't cancel")
+fails(await call(order.orderDetail, { userId: u2, body: { orderId: cancelId } }), 404, /not found/, "other user can't view")
+ok(await call(order.orderDetail, { userId: u1, body: { orderId: cancelId } }), "owner can view")
+ok(await call(order.cancelOrder, { userId: u1, body: { orderId: cancelId } }), "cancel")
+assert.equal(await stockOf(SHIRT, "M"), 5, "stock returned")
+assert.equal((await productModel.findById(TEE)).stock, undefined, "untracked product not given stock")
+const cancelled = await orderModel.findById(cancelId)
+assert.equal(cancelled.status, "Cancelled"); assert.equal(cancelled.cancelledBy, "customer"); assert.ok(cancelled.cancelledAt)
+fails(await call(order.cancelOrder, { userId: u1, body: { orderId: cancelId } }), 409, /already cancelled/, "double cancel")
+assert.equal(await stockOf(SHIRT, "M"), 5, "no double return")
+fails(await call(order.updateStatus, { body: { orderId: cancelId, status: "Packing" } }), 409, /can't be changed/, "cancelled is final")
+
+// ---------- Admin flow ----------
+r = await call(order.placeOrder, { userId: u1, body: { address, items: [{ productId: SHIRT, size: "M", quantity: 1 }] } })
+const adminId = String(r.body.orderId)
+ok(await call(order.updateStatus, { body: { orderId: adminId, status: "Packing" } }), "packing")
+fails(await call(order.cancelOrder, { userId: u1, body: { orderId: adminId } }), 409, /being prepared/, "customer can't cancel once packing")
+assert.equal(await stockOf(SHIRT, "M"), 4)
+ok(await call(order.updateStatus, { body: { orderId: adminId, status: "Cancelled" } }), "admin cancel")
+assert.equal(await stockOf(SHIRT, "M"), 5, "admin cancel returns stock")
+assert.equal((await orderModel.findById(adminId)).cancelledBy, "admin")
+fails(await call(order.updateStatus, { body: { orderId: adminId, status: "Cancelled" } }), 409, /can't be changed/, "admin double cancel")
+assert.equal(await stockOf(SHIRT, "M"), 5)
+
+// ---------- Edit product ----------
+const before = await productModel.findById(SHIRT)
+deleted.length = 0
+ok(await call(product.updateProduct, { body: { ...base, id: SHIRT, name: "Linen Shirt v2", price: "2750", sizes: '["S","M","L"]', stock: '{"S":1,"M":5,"L":7}' }, files: { image2: [fakeFile("new")] } }), "update")
+let after = await productModel.findById(SHIRT)
+assert.equal(after.name, "Linen Shirt v2"); assert.equal(after.price, 2750)
+assert.deepEqual(Object.fromEntries(after.stock), { S: 1, M: 5, L: 7 })
+assert.equal(after.image[0], before.image[0], "image 1 kept")
+assert.notEqual(after.image[1], before.image[1], "image 2 replaced")
+assert.equal(after.image.length, 2)
+assert.deepEqual(deleted, [before.image[1].split("/").pop().replace(".png", "")], "old image 2 deleted from Cloudinary")
+ok(await call(product.updateProduct, { body: { ...base, id: SHIRT, sizes: '["S","M","L"]' } }), "update without stock")
+after = await productModel.findById(SHIRT)
+assert.deepEqual(Object.fromEntries(after.stock), { S: 1, M: 5, L: 7 }, "stock kept when not sent")
+ok(await call(product.updateProduct, { body: { ...base, id: SHIRT, sizes: '["S"]', stock: '{"S":0}' }, files: { image4: [fakeFile("x")] } }), "slot 4 on 2-image product")
+after = await productModel.findById(SHIRT)
+assert.equal(after.image.length, 3, "extra slot appended, no gaps")
+assert.ok(after.image.every(Boolean))
+fails(await call(product.updateProduct, { body: { ...base, id: "aaaaaaaaaaaaaaaaaaaaaaaa", stock: '{"S":1,"M":1}' } }), 404, /not found/, "missing product")
+fails(await call(product.updateProduct, { body: { ...base, id: { $ne: null } } }), 400, /Product/, "injected id")
+
+// ---------- Guest cart merge ----------
+await productModel.updateOne({ _id: SHIRT }, { $set: { sizes: ["S", "M"], stock: { S: 2, M: 30 } } })
+await userModel.updateOne({ _id: u2 }, { cartData: { [SHIRT]: { S: 1 } } })
+r = await call(cart.mergeCart, { userId: u2, body: { cartData: {
+  [SHIRT]: { S: 5, M: 19, XL: 1, "__proto__": 3 },
+  [TEE]: { L: 2 },
+  "dddddddddddddddddddddddd": { S: 1 },
+  "not-an-id": { S: 1 },
+} } })
+ok(r, "merge")
+assert.deepEqual(r.body.cartData, { [SHIRT]: { S: 2, M: 19 }, [TEE]: { L: 2 } }, "capped by stock, invalid dropped")
+assert.deepEqual((await userModel.findById(u2)).cartData, r.body.cartData, "saved")
+r = await call(cart.mergeCart, { userId: u2, body: { cartData: { [SHIRT]: { M: 5 } } } })
+assert.equal(r.body.cartData[SHIRT].M, 20, "capped at 20")
+fails(await call(cart.mergeCart, { userId: u2, body: { cartData: [1, 2] } }), 400, /Cart/, "array rejected")
+fails(await call(cart.mergeCart, { userId: u2, body: {} }), 400, /Cart/, "missing rejected")
+
+await mongoose.disconnect()
+await rs.stop()
+fs.rmSync(tmpDir, { recursive: true, force: true })
+console.log("ALL PHASE 2 INTEGRATION TESTS PASSED")

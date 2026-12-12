@@ -4,16 +4,74 @@ import CartTotal from '../components/CartTotal'
 import { ShopContext } from '../context/ShopContext'
 import axios from 'axios'
 import { toast } from 'react-toastify'
+import usePageMeta from '../utils/usePageMeta'
 
 const PlaceOrder = () => {
+  usePageMeta('Checkout')
 
   const [method, setMethod] = useState('cod');
-  const { navigate, backendUrl, token, cartItems, setCartItems, products } = useContext(ShopContext);
+  const { navigate, backendUrl, token, cartItems, setCartItems, products, handleExpiredLogin } = useContext(ShopContext);
+  const [placing, setPlacing] = useState(false);
 
   const [formData, setFormData] = useState({
     firstName: '', lastName: '', email: '', street: '',
     city: '', state: '', zipcode: '', country: '', phone: ''
   })
+  const [savedAddresses, setSavedAddresses] = useState([])
+  const [codeInput, setCodeInput] = useState('')
+  const [coupon, setCoupon] = useState(null) // { code, description, discount }
+  const [checkingCode, setCheckingCode] = useState(false)
+
+  // What is being bought: product, size, quantity. The server works out the
+  // prices, discount and total itself.
+  const buildOrderItems = () => {
+    const lines = []
+    for (const itemId in cartItems) {
+      for (const size in cartItems[itemId]) {
+        if (cartItems[itemId][size] > 0 && products.some((product) => product._id === itemId)) {
+          lines.push({ productId: itemId, size, quantity: cartItems[itemId][size] })
+        }
+      }
+    }
+    return lines
+  }
+
+  const applyCode = async () => {
+    const code = codeInput.trim()
+    if (!code) return
+    setCheckingCode(true)
+    try {
+      const response = await axios.post(backendUrl + '/api/order/check-coupon', { items: buildOrderItems(), couponCode: code }, { headers: { token } })
+      setCoupon({ code: response.data.code, description: response.data.description, amount: response.data.discount })
+      setCodeInput('')
+      toast.success(`Code ${response.data.code} applied: ${response.data.description}`)
+    } catch (error) {
+      if (error.response?.status === 401) return handleExpiredLogin()
+      toast.error(error.response?.data?.message || 'Could not check this code')
+    } finally {
+      setCheckingCode(false)
+    }
+  }
+  const [saveAddress, setSaveAddress] = useState(true)
+
+  const ADDRESS_FIELDS = Object.keys(formData)
+  const fillAddress = (address) =>
+    setFormData(Object.fromEntries(ADDRESS_FIELDS.map((field) => [field, address[field] || ''])))
+  const matchesSaved = savedAddresses.some((a) =>
+    ADDRESS_FIELDS.every((f) => String(a[f] || '').trim().toLowerCase() === String(formData[f] || '').trim().toLowerCase()))
+
+  // Fill in the most recently saved address
+  useEffect(() => {
+    if (!token) return
+    axios.get(backendUrl + '/api/user/addresses', { headers: { token } })
+      .then((response) => {
+        const list = response.data.addresses || []
+        setSavedAddresses(list)
+        if (list.length > 0) fillAddress(list[list.length - 1])
+      })
+      .catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token])
 
   useEffect(() => {
     if (!token) {
@@ -29,19 +87,13 @@ const PlaceOrder = () => {
 
   const onSubmitHandler = async (event) => {
     event.preventDefault();
+    if (placing) return; // a second click while the first is still sending
 
+    setPlacing(true)
     try {
       // Send only what was chosen. The server looks up prices and
       // calculates the total itself.
-      let orderItems = []
-
-      for (const itemId in cartItems) {
-        for (const size in cartItems[itemId]) {
-          if (cartItems[itemId][size] > 0 && products.some((product) => product._id === itemId)) {
-            orderItems.push({ productId: itemId, size, quantity: cartItems[itemId][size] })
-          }
-        }
-      }
+      const orderItems = buildOrderItems()
 
       if (orderItems.length === 0) {
         toast.error('Your cart is empty')
@@ -50,7 +102,9 @@ const PlaceOrder = () => {
 
       const orderData = {
         address: formData,
-        items: orderItems
+        items: orderItems,
+        saveAddress: saveAddress && !matchesSaved,
+        couponCode: coupon?.code || ''
       }
 
       const response = await axios.post(backendUrl + '/api/order/place', orderData, { headers: { token } })
@@ -58,14 +112,21 @@ const PlaceOrder = () => {
       if (response.data.success) {
         setCartItems({})
         toast.success('Order placed successfully')
-        navigate('/orders')
+        navigate(`/orders/${response.data.orderId}`)
       } else {
         toast.error(response.data.message)
       }
 
     } catch (error) {
       console.log(error)
+      if (error.response?.status === 401) {
+        handleExpiredLogin()
+        navigate('/login')
+        return
+      }
       toast.error(error.response?.data?.message || 'Something went wrong')
+    } finally {
+      setPlacing(false)
     }
   }
 
@@ -76,6 +137,26 @@ const PlaceOrder = () => {
         <div className='text-xl sm:text-2xl my-3'>
           <Title text1={'DELIVERY'} text2={' INFORMATION'} />
         </div>
+        {savedAddresses.length > 0 && (
+          <div className='flex flex-col gap-2'>
+            <p className='text-sm text-gray-600'>Deliver to a saved address:</p>
+            <div className='flex flex-wrap gap-2'>
+              {[...savedAddresses].reverse().map((a) => {
+                const selected = ADDRESS_FIELDS.every((f) => String(a[f] || '') === String(formData[f] || ''))
+                return (
+                  <button type='button' key={a._id} onClick={() => fillAddress(a)}
+                    className={`text-left text-xs border px-3 py-2 max-w-[220px] ${selected ? 'border-black bg-gray-50' : 'border-gray-300 hover:border-gray-600'}`}>
+                    <span className='block font-medium text-gray-800'>{a.firstName} {a.lastName}</span>
+                    <span className='block text-gray-500 truncate'>{a.street}, {a.city}</span>
+                  </button>
+                )
+              })}
+              <button type='button' onClick={() => fillAddress({})} className='text-xs border border-dashed border-gray-300 px-3 py-2 text-gray-500 hover:border-gray-600'>
+                + New address
+              </button>
+            </div>
+          </div>
+        )}
         <div className='flex gap-3'>
           <input required onChange={onChangeHandler} name='firstName' value={formData.firstName} className='border border-gray-300 rounded py-1.5 px-3.5 w-full' type='text' placeholder='First name' />
           <input required onChange={onChangeHandler} name='lastName' value={formData.lastName} className='border border-gray-300 rounded py-1.5 px-3.5 w-full' type='text' placeholder='Last name' />
@@ -91,12 +172,39 @@ const PlaceOrder = () => {
           <input required onChange={onChangeHandler} name='country' value={formData.country} className='border border-gray-300 rounded py-1.5 px-3.5 w-full' type='text' placeholder='Country' />
         </div>
         <input required onChange={onChangeHandler} name='phone' value={formData.phone} className='border border-gray-300 rounded py-1.5 px-3.5 w-full' type='text' placeholder='Phone' />
+        {!matchesSaved && (
+          <label className='flex items-center gap-2 text-sm text-gray-600 cursor-pointer'>
+            <input type='checkbox' checked={saveAddress} onChange={(e) => setSaveAddress(e.target.checked)} />
+            Save this address for next time
+          </label>
+        )}
 
       </div>
       {/*Right Side */}
       <div className='mt-8'>
         <div className='mt-8 min-w-80'>
-          <CartTotal />
+          <CartTotal discount={coupon} />
+
+          {/* Discount code */}
+          <div className='mt-6'>
+            {coupon ? (
+              <div className='flex items-center justify-between gap-3 border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800'>
+                <span><b>{coupon.code}</b>: {coupon.description}</span>
+                <button type='button' onClick={() => setCoupon(null)} className='underline text-green-900'>Remove</button>
+              </div>
+            ) : (
+              <div className='flex gap-2'>
+                <input value={codeInput} onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyCode() } }}
+                  className='flex-1 border border-gray-300 px-3 py-2 text-sm uppercase outline-none focus:border-gray-800'
+                  placeholder='Discount code' maxLength={20} autoComplete='off' />
+                <button type='button' onClick={applyCode} disabled={checkingCode || !codeInput.trim()}
+                  className='border border-gray-800 px-4 text-sm disabled:opacity-50'>
+                  {checkingCode ? '…' : 'APPLY'}
+                </button>
+              </div>
+            )}
+          </div>
 
 
           <div className='mt-12'>
@@ -110,7 +218,9 @@ const PlaceOrder = () => {
 
             </div>
             <div className='w-full text-end mt-8'>
-              <button type='submit' className='bg-black text-white px-16 py-3 text-sm'>PLACE ORDER</button>
+              <button type='submit' disabled={placing} className='w-full sm:w-auto bg-black text-white px-16 py-3 text-sm disabled:bg-gray-500 disabled:cursor-wait'>
+                {placing ? 'PLACING ORDER…' : 'PLACE ORDER'}
+              </button>
             </div>
 
           </div>

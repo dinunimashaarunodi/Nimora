@@ -2,8 +2,11 @@ import React, { useContext, useEffect, useState } from 'react'
 import { ShopContext } from '../context/ShopContext'
 import axios from 'axios'
 import { toast } from 'react-toastify'
+import { Link } from 'react-router-dom'
+import usePageMeta from '../utils/usePageMeta'
 
 const Login = () => {
+  usePageMeta('Log in')
 
   const [currentState, setCurrentState] = useState('Login');
   const { token, setToken, navigate, backendUrl } = useContext(ShopContext);
@@ -20,6 +23,7 @@ const Login = () => {
         if (response.data.success) {
           setToken(response.data.token)
           localStorage.setItem('token', response.data.token)
+          toast.success(`Welcome to Nimora! We've sent a link to ${email} to confirm your email.`, { autoClose: 6000 })
         } else {
           toast.error(response.data.message)
         }
@@ -56,7 +60,7 @@ const Login = () => {
       <input onChange={(e) => setEmail(e.target.value)} value={email} type="email" className='w-full px-3 py-2 border border-gray-800' placeholder='Email' required />
       <input onChange={(e) => setPassword(e.target.value)} value={password} type="password" minLength={currentState === 'Sign Up' ? 8 : undefined} className='w-full px-3 py-2 border border-gray-800' placeholder='Password' required />
       <div className='w-full flex justify-between text-sm mt-[-8px]'>
-        <p className='cursor-pointer'>Forgot your password?</p>
+        <Link to='/forgot-password' className='hover:underline'>Forgot your password?</Link>
         {
           currentState === 'Login'
             ? <p onClick={() => setCurrentState('Sign Up')} className='cursor-pointer'>Create account</p>

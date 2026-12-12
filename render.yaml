@@ -39,3 +39,15 @@ services:
         sync: false
       - key: ALLOWED_ORIGINS
         sync: false
+      # Email (optional, docs/DEPLOY_RENDER.md "Turn on emails"). Leave empty
+      # to run without emails.
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: MAIL_FROM_NAME
+        value: Nimora
+      - key: STORE_URL
+        sync: false
+      - key: ORDER_NOTIFY_EMAIL
+        sync: false

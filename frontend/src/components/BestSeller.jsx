@@ -16,6 +16,9 @@ const BestSeller = () => {
     },[products])
 
 
+  // No best sellers marked yet: hide the whole section
+  if (bestSeller.length === 0) return null;
+
   return (
     <div className='my-10'>
        <div className='text-center text-3xl py-8'>
