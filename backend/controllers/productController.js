@@ -1,6 +1,7 @@
 import fs from "fs"
 import { v2 as cloudinary } from "cloudinary"
 import productModel from "../models/productModel.js"
+import reviewModel from "../models/reviewModel.js"
 import { deleteUnusedImages } from "../utils/productImages.js"
 import { CATEGORIES, SUB_CATEGORIES, SIZES, MAX_PRODUCT_PRICE, MAX_STOCK } from "../config/shop.js"
 import {
@@ -195,6 +196,8 @@ const removeProduct = async (req, res) => {
         } catch (error) {
             console.error("Could not delete product images from Cloudinary:", error)
         }
+
+        await reviewModel.deleteMany({ productId: id })
 
         res.json({ success: true, message: "Product removed" })
     } catch (error) {

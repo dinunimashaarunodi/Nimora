@@ -11,6 +11,11 @@ import userRouter from "./routes/userRoute.js"
 import productRouter from "./routes/productRoute.js"
 import cartRouter from "./routes/cartRoute.js"
 import orderRouter from "./routes/orderRoute.js"
+import { newsletterRouter, contactRouter } from "./routes/inboxRoute.js"
+import couponRouter from "./routes/couponRoute.js"
+import reviewRouter from "./routes/reviewRoute.js"
+import { emailEnabled, storeUrl } from "./utils/mailer.js"
+import { productPreview, sitemap } from "./controllers/seoController.js"
 import { ValidationError } from "./utils/validate.js"
 import { MAX_IMAGE_BYTES } from "./middleware/multer.js"
 import { DELIVERY_FEE, MAX_QUANTITY_PER_LINE } from "./config/shop.js"
@@ -78,6 +83,46 @@ const authLimiter = rateLimit({
 app.use("/api/user/login", authLimiter)
 app.use("/api/user/register", authLimiter)
 app.use("/api/user/admin", authLimiter)
+app.use("/api/user/reset-password", authLimiter)
+app.use("/api/user/verify-email", authLimiter)
+app.use("/api/user/change-password", authLimiter)
+
+// Endpoints that send an email: a few per visitor, so nobody can use the
+// shop to flood an inbox (each account is also limited to one a minute).
+const emailLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    limit: 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: "Too many requests, please try again in an hour." }
+})
+app.use("/api/user/forgot-password", emailLimiter)
+app.use("/api/user/resend-verification", emailLimiter)
+
+// Public forms (contact, newsletter): limits spam from one visitor.
+const formLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    limit: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: "Too many messages, please try again later." }
+})
+app.post("/api/contact", formLimiter)
+app.post("/api/newsletter/subscribe", formLimiter)
+
+// Trying discount codes: enough for real shoppers, too few to guess codes
+const couponLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: "Too many tries. Please wait a few minutes." }
+})
+app.use("/api/order/check-coupon", couponLimiter)
+
+// Writing reviews
+const reviewLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false })
+app.post("/api/review/save", reviewLimiter)
 
 // API endpoints
 app.get("/", (req, res) => {
@@ -103,10 +148,21 @@ if (process.env.SHOW_CLIENT_IP === "true") {
     })
 }
 
+// For search engines and link previews (see controllers/seoController.js).
+// Light rate limit: crawlers are polite, and the store's Vercel config
+// forwards these.
+const seoLimiter = rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false })
+app.get("/sitemap.xml", seoLimiter, sitemap)
+app.get("/share/product/:id", seoLimiter, productPreview)
+
 app.use("/api/user", userRouter)
 app.use("/api/product", productRouter)
 app.use("/api/cart", cartRouter)
 app.use("/api/order", orderRouter)
+app.use("/api/newsletter", newsletterRouter)
+app.use("/api/contact", contactRouter)
+app.use("/api/coupon", couponRouter)
+app.use("/api/review", reviewRouter)
 
 // 404 handler
 app.use((req, res) => {
@@ -132,5 +188,11 @@ app.use((err, req, res, next) => {
         message: status < 500 ? "Invalid request" : "Something went wrong"
     })
 })
+
+if (!emailEnabled()) {
+    console.warn("Email is off (BREVO_API_KEY / MAIL_FROM not set): order, password-reset and confirmation emails are skipped.")
+} else if (!storeUrl()) {
+    console.warn("STORE_URL is not set: links in emails will be broken.")
+}
 
 app.listen(port, () => console.log(`Server started on PORT: ${port}`))

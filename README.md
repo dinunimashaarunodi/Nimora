@@ -25,6 +25,7 @@ Backend `.env` needs:
 - `CLOUDINARY_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_SECRET_KEY` — for product image uploads
 - `ALLOWED_ORIGINS` — comma-separated frontend origins allowed to call the API. If empty, all cross-origin requests are refused.
 - `TRUST_PROXY` — number of reverse proxies in front of the API (default `1` for nginx). Needed so rate limits apply per visitor. Use `0` if there is no proxy.
+- *Optional, for emails:* `BREVO_API_KEY`, `MAIL_FROM`, `MAIL_FROM_NAME`, `STORE_URL`, `ORDER_NOTIFY_EMAIL`. Without them the shop runs normally and skips emails. Setup: [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md#turn-on-emails-brevo-free).
 
 Run each app:
 
@@ -33,6 +34,8 @@ cd backend && npm install && npm run server   # http://localhost:4000
 cd frontend && npm install && npm run dev     # http://localhost:5173
 cd admin && npm install && npm run dev        # http://localhost:5174 (or next free port)
 ```
+
+Tests (backend): `cd backend && npm test`. They start a temporary MongoDB (downloaded once, a few hundred MB) and never touch the real database. GitHub runs them, plus builds and audits of all three apps, on every push (`.github/workflows/ci.yml`).
 
 ### Products
 

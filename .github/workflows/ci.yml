@@ -1,0 +1,75 @@
+# Checks every push and pull request: backend tests (with a real, temporary
+# MongoDB), security audit, and that the store and admin build and lint.
+# It doesn't deploy anything: Render and Vercel still deploy from main.
+name: CI
+
+on:
+  push:
+    branches: [main, Nimasha]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      # Keep the test MongoDB download between runs (it's a few hundred MB)
+      MONGOMS_DOWNLOAD_DIR: ${{ github.workspace }}/.mongodb-binaries
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - uses: actions/cache@v4
+        with:
+          path: .mongodb-binaries
+          key: mongodb-${{ runner.os }}-${{ hashFiles('backend/package.json') }}
+      - run: npm ci
+      - run: npm test
+      - name: Security audit (live dependencies)
+        run: npm audit --omit=dev --audit-level=high
+
+  store:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+        env:
+          VITE_BACKEND_URL: https://example.invalid
+      - run: npm audit --audit-level=high
+
+  admin:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: admin/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+        env:
+          VITE_BACKEND_URL: https://example.invalid
+      - run: npm audit --audit-level=high

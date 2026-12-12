@@ -2,8 +2,10 @@ import React from 'react'
 import Title from '../components/Title'
 import { assets } from '../assets/assets'
 import NewsletterBox from '../components/NewsletterBox'
+import usePageMeta from '../utils/usePageMeta'
 
 const About = () => {
+  usePageMeta('About us')
   return (
     <div>
       <div className='text-2xl text-center pt-8 border-t'>

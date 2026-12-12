@@ -5,8 +5,10 @@ import { stockFor } from '../utils/stock'
 import Title from '../components/Title';
 import { assets } from '../assets/assets';
 import CartTotal from '../components/CartTotal';
+import usePageMeta from '../utils/usePageMeta'
 
 const Cart = () => {
+  usePageMeta('Your cart')
 
   const{products,productsLoaded,currency,cartItems,updateQuantity,navigate,maxQuantity} =useContext(ShopContext);
 

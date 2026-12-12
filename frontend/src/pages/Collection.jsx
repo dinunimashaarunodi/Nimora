@@ -4,8 +4,10 @@ import { assets } from '../assets/assets';
 import Title from '../components/Title';
 import ProductItem from '../components/ProductItem';
 import CatalogStatus from '../components/CatalogStatus';
+import usePageMeta from '../utils/usePageMeta'
 
 const Collection = () => {
+  usePageMeta('Shop all clothing', "Browse Nimora's full collection of men's, women's and kids' clothing. Cash on delivery across Sri Lanka.")
 
   const {products,search,showSearch}=useContext(ShopContext);
   const [showFilter,setShowFilter]=useState(false)

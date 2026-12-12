@@ -13,6 +13,9 @@ const productSchema = new mongoose.Schema({
     // see utils/stock.js.
     stock: { type: Map, of: Number, default: undefined },
     bestseller: { type: Boolean, default: false },
+    // Kept up to date from visible reviews (controllers/reviewController.js)
+    ratingAverage: { type: Number, default: 0 },
+    ratingCount: { type: Number, default: 0 },
     date: { type: Number, required: true }
 })
 

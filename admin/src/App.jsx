@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import axios from 'axios'
 import { ToastContainer, toast } from 'react-toastify'
 import 'react-toastify/dist/ReactToastify.css'
@@ -11,6 +11,11 @@ import Add from './pages/Add'
 import List from './pages/List'
 import Orders from './pages/Orders'
 import Edit from './pages/Edit'
+import Messages from './pages/Messages'
+import Subscribers from './pages/Subscribers'
+import Dashboard from './pages/Dashboard'
+import Discounts from './pages/Discounts'
+import Reviews from './pages/Reviews'
 
 const App = () => {
   const [token, setToken] = useState(localStorage.getItem('token') || '')
@@ -51,11 +56,16 @@ const App = () => {
             <Sidebar />
             <div className="w-full p-4 sm:p-8">
               <Routes>
-                <Route path="/" element={<Add token={token} />} />
+                <Route path="/" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/dashboard" element={<Dashboard token={token} />} />
                 <Route path="/add" element={<Add token={token} />} />
                 <Route path="/list" element={<List token={token} />} />
                 <Route path="/edit/:id" element={<Edit token={token} />} />
+                <Route path="/messages" element={<Messages token={token} />} />
+                <Route path="/subscribers" element={<Subscribers token={token} />} />
                 <Route path="/orders" element={<Orders token={token} />} />
+                <Route path="/discounts" element={<Discounts token={token} />} />
+                <Route path="/reviews" element={<Reviews token={token} />} />
               </Routes>
             </div>
           </div>

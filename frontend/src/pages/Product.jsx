@@ -3,6 +3,10 @@ import { Link, useParams } from 'react-router-dom';
 import { ShopContext } from '../context/ShopContext';
 import { stockFor, isSoldOut } from '../utils/stock';
 import RelatedProducts from '../components/RelatedProducts';
+import usePageMeta from '../utils/usePageMeta'
+import WishlistButton from '../components/WishlistButton'
+import ProductReviews from '../components/ProductReviews'
+import { Stars } from '../components/Stars'
 
 // Show "Only N left" at or below this number
 const LOW_STOCK = 5;
@@ -12,6 +16,22 @@ const Product = () => {
   const {productId} =useParams();
   const {products,productsLoaded,currency,addToCart}=useContext(ShopContext);
   const [productData,setProductData] =useState(false);
+  const [tab, setTab] = useState('description');
+  const [reviewSummary, setReviewSummary] = useState(null);
+
+  const openReviews = () => {
+    setTab('reviews');
+    setTimeout(() => document.getElementById('reviews')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  };
+
+  // Another product: start on its description, or on its reviews when the
+  // link ends in #reviews (e.g. "Write a review" on an order)
+  useEffect(() => {
+    setReviewSummary(null);
+    if (window.location.hash === '#reviews') openReviews();
+    else setTab('description');
+  }, [productId]);
+  usePageMeta(productData ? productData.name : '', productData ? productData.description : undefined);
   const [image,setImage]=useState('');
   const [size,setSize]=useState('');
   const [sizeError,setSizeError]=useState(false);
@@ -90,6 +110,16 @@ const Product = () => {
         {/*--------product info */}
         <div className="flex-1">
           <h1 className='font-medium text-2xl mt-2'>{productData.name}</h1>
+          {(() => {
+            const count = reviewSummary ? reviewSummary.count : productData.ratingCount || 0
+            const average = reviewSummary ? reviewSummary.average : productData.ratingAverage || 0
+            return count > 0 && (
+              <a href='#reviews' onClick={(e) => { e.preventDefault(); openReviews(); }} className='flex items-center gap-2 mt-2 text-sm text-gray-600'>
+                <Stars rating={average} />
+                <span>{average.toFixed(1)} ({count} {count === 1 ? 'review' : 'reviews'})</span>
+              </a>
+            )
+          })()}
           <p className='mt-5 text-3xl font-medium'>{currency}{productData.price}</p>
           <p className='mt-5 text-gray-500 md:w-4/5'>{productData.description}</p>
           <div className="flex flex-col gap-4 my-8">
@@ -129,6 +159,9 @@ const Product = () => {
           >
             {soldOut ? 'SOLD OUT' : justAdded ? '✓ ADDED TO CART' : 'ADD TO CART'}
           </button>
+          <div className='mt-3 sm:inline-block sm:mt-0 sm:ml-3'>
+            <WishlistButton productId={productData._id} variant='full' />
+          </div>
           <hr className='mt-8 sm:w-4/5'/>
           <div  className='text-sm text-gray-500 mt-5 flex flex-col gap-1'>
             <p>100% Original Product</p>
@@ -141,11 +174,20 @@ const Product = () => {
       {/*description section*/}
       <div className='mt-20'>
         <div className='flex'>
-          <b className='border px-5 py-3 text-sm'>Description</b>
+          {[['description', 'Description'], ['reviews', `Reviews (${reviewSummary ? reviewSummary.count : productData.ratingCount || 0})`]].map(([key, label]) => (
+            <button key={key} type='button' onClick={() => setTab(key)}
+              className={`border px-5 py-3 text-sm ${tab === key ? 'font-semibold text-gray-900' : 'text-gray-500 hover:text-gray-800'}`}>
+              {label}
+            </button>
+          ))}
         </div>
-        <div className='flex flex-col gap-4 border px-6 py-6 text-sm text-gray-500 whitespace-pre-line'>
-          <p>{productData.description}</p>
-        </div>
+        {tab === 'description' ? (
+          <div className='flex flex-col gap-4 border px-6 py-6 text-sm text-gray-500 whitespace-pre-line'>
+            <p>{productData.description}</p>
+          </div>
+        ) : (
+          <ProductReviews productId={productData._id} onSummary={setReviewSummary} />
+        )}
       </div>
       {/*display related products*/}
       <RelatedProducts productId={productData._id} category={productData.category} subCategory={productData.subCategory}/>

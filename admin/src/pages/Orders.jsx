@@ -189,6 +189,9 @@ const Orders = ({ token }) => {
                 <p>Method: {order.paymentMethod}</p>
                 <p>Payment: {order.payment ? 'Done' : 'Pending'}</p>
                 <p>Date: {order.date ? new Date(order.date).toLocaleDateString('en-GB') : '-'}</p>
+                {order.discount?.amount > 0 && (
+                  <p className="text-green-700">Discount {order.discount.code}: −{formatMoney(order.discount.amount)}</p>
+                )}
                 <p className="mt-1 font-semibold text-gray-800">{formatMoney(order.amount)}</p>
               </div>
 

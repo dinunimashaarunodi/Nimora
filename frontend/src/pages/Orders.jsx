@@ -4,8 +4,11 @@ import { ShopContext } from '../context/ShopContext'
 import Title from '../components/Title';
 import axios from 'axios'
 import { formatMoney, formatDate, orderNumber, statusStyle } from '../utils/format'
+import VerifyEmailBanner from '../components/VerifyEmailBanner'
+import usePageMeta from '../utils/usePageMeta'
 
 const Orders = () => {
+  usePageMeta('My orders')
   const { currency, backendUrl, token, navigate, handleExpiredLogin } = useContext(ShopContext);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -40,6 +43,7 @@ const Orders = () => {
       <div className='text-2xl'>
         <Title text1={'MY'} text2={' ORDERS'} />
       </div>
+      <VerifyEmailBanner />
 
       {loading && <p className='py-8 text-gray-500'>Loading your orders…</p>}
       {!loading && failed && (

@@ -183,6 +183,39 @@ When you get back into AWS:
 
 ---
 
+## Turn on emails (Brevo, free)
+
+The shop sends these emails once this is set up:
+- to customers: email confirmation at sign-up, password reset, order received, and order Shipped / Out for delivery / Delivered / Cancelled
+- to you: new order, order cancelled by the customer, and new Contact-page message
+
+Until then the shop works normally, but **"Forgot password" can't work without emails**.
+
+**Why Brevo:** Render's free plan blocks normal email sending (SMTP), so Gmail can't be used directly. Brevo sends through a web API, which works on the free plan. It's free for 300 emails a day, and you don't need your own domain.
+
+1. Sign up at **brevo.com** (free plan). Use your shop Gmail.
+2. **Add your sender:** profile menu (top right) → **Senders, Domains & Dedicated IPs** → **Senders** → **Add a sender**. Name `Nimora`, email: your shop Gmail. Brevo emails you a code or link; confirm it.
+3. **Create an API key:** profile menu → **SMTP & API** → **API Keys** tab → **Generate a new API key** → name it `render` → copy it (it's shown only once). Keep it private, like a password: don't paste it in chat or in the code.
+4. **Render** → your service → **Environment** → add:
+
+   | Key | Value |
+   |---|---|
+   | `BREVO_API_KEY` | the key from step 3 |
+   | `MAIL_FROM` | the sender email from step 2 |
+   | `MAIL_FROM_NAME` | `Nimora` |
+   | `STORE_URL` | `https://nimora-two.vercel.app` |
+   | `ORDER_NOTIFY_EMAIL` | the email where *you* want new-order alerts |
+
+   **Save Changes**. Render restarts the backend.
+5. **Test:** on the store, use **Forgot your password?** with your own customer account. The email should arrive within a minute. Check **Spam** too, and if it's there, mark it "Not spam".
+
+**What to expect without a domain:** Brevo shows a Brevo address as the technical sender, because Gmail addresses can't be "signed" by other services. The name shows as **Nimora**, and replies still go to your Gmail. Some emails may land in spam. Buying a domain later (e.g. `nimora.lk`) and adding it in Brevo fixes this; only `MAIL_FROM` changes.
+
+**If no emails arrive:**
+- In Render → **Logs**, look for lines starting with `Email "…" failed`. `HTTP 401` means a wrong API key.
+- Brevo may block API calls from new IP addresses for security, and Render's free plan changes IP. In Brevo → **Security** → **Authorised IPs**, turn off the IP blocking, or approve the IP Brevo emails you about.
+- New Brevo accounts are sometimes reviewed before sending is allowed. Check your Brevo inbox and dashboard for a message about it.
+
 ## Getting back into AWS (for later)
 
 - **Forgot password:** on the AWS sign-in page, choose **Root user**, enter the account email, and use **Forgot password?**

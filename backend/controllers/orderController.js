@@ -8,24 +8,21 @@ import {
     requireInt, requireOneOf, requireObject, roundMoney
 } from "../utils/validate.js"
 import { isStockTracked, stockFor, notEnoughStockMessage, reserveStock, releaseStock } from "../utils/stock.js"
+import { sendEmailInBackground, ownerEmail } from "../utils/mailer.js"
+import { parseAddress } from "../utils/address.js"
+import { rememberAddress } from "./accountController.js"
+import { checkCoupon, claimCouponUse, releaseCouponUse, describeCoupon } from "../utils/coupons.js"
+import {
+    orderPlacedTemplate, orderStatusTemplate, NOTIFY_STATUSES,
+    newOrderOwnerTemplate, customerCancelledOwnerTemplate
+} from "../utils/emailTemplates.js"
 
-const parseAddress = (raw) => {
-    const address = requireObject(raw, "Delivery address")
-    const phone = requireString(address.phone, "Phone", { max: 20 })
-    if (!/^\+?[\d\s()-]{7,20}$/.test(phone)) {
-        throw new ValidationError("Please enter a valid phone number")
-    }
-    return {
-        firstName: requireString(address.firstName, "First name", { max: 60 }),
-        lastName: requireString(address.lastName, "Last name", { max: 60 }),
-        email: requireEmail(address.email),
-        street: requireString(address.street, "Street", { max: 200 }),
-        city: requireString(address.city, "City", { max: 100 }),
-        state: requireString(address.state, "State", { max: 100 }),
-        zipcode: requireString(address.zipcode, "Zipcode", { max: 20 }),
-        country: requireString(address.country, "Country", { max: 100 }),
-        phone
-    }
+// Order emails never delay or fail the request (see utils/mailer.js).
+const emailCustomer = (order, template) =>
+    sendEmailInBackground({ to: order.address?.email, toName: order.address?.firstName, ...template })
+
+const emailOwner = (template) => {
+    if (ownerEmail()) sendEmailInBackground({ to: ownerEmail(), ...template })
 }
 
 // The client only says WHAT it wants: product, size and quantity.
@@ -53,53 +50,101 @@ const parseRequestedItems = (raw) => {
     return [...combined.values()]
 }
 
+// Looks up current prices and stock for the requested lines.
+// Returns the order lines (snapshots) and the items subtotal.
+const priceItems = async (requested) => {
+    const productIds = [...new Set(requested.map((line) => line.productId))]
+    const products = await productModel.find({ _id: mongoose.trusted({ $in: productIds }) })
+    const productsById = new Map(products.map((product) => [String(product._id), product]))
+
+    let subtotal = 0
+    const items = requested.map((line) => {
+        const product = productsById.get(line.productId)
+        if (!product) {
+            throw new ValidationError("An item in your cart is no longer available. Please review your cart.")
+        }
+        if (!product.sizes.includes(line.size)) {
+            throw new ValidationError(`Size ${line.size} is not available for ${product.name}`)
+        }
+        const available = stockFor(product, line.size)
+        if (line.quantity > available) {
+            throw new ValidationError(`${notEnoughStockMessage(product.name, line.size, available)}. Please update your cart.`, 409)
+        }
+        subtotal += product.price * line.quantity
+        return {
+            productId: line.productId,
+            name: product.name,
+            price: product.price,
+            image: product.image.slice(0, 1),
+            size: line.size,
+            quantity: line.quantity,
+            stockDeducted: isStockTracked(product)
+        }
+    })
+    return { items, subtotal: roundMoney(subtotal) }
+}
+
+// The optional discount code sent with checkout. Empty = none.
+const couponCodeFrom = (body) => {
+    const raw = body?.couponCode
+    return typeof raw === "string" && raw.trim() !== "" ? raw : null
+}
+
+// POST /api/order/check-coupon  { items, couponCode }  (logged in)
+// Shows the discount at checkout before the order is placed. The order
+// itself checks everything again.
+const checkCouponForCart = async (req, res) => {
+    try {
+        const { subtotal } = await priceItems(parseRequestedItems(req.body?.items))
+        const { coupon, amount } = await checkCoupon(req.body?.couponCode, req.userId, subtotal)
+        res.json({
+            success: true,
+            code: coupon.code,
+            description: describeCoupon(coupon),
+            subtotal,
+            discount: amount,
+            deliveryFee: DELIVERY_FEE,
+            total: roundMoney(subtotal - amount + DELIVERY_FEE)
+        })
+    } catch (error) {
+        handleError(res, error)
+    }
+}
+
 // POST /api/order/place  (Cash on Delivery)
-// Prices and the total are always calculated here from the database, and
-// stock is taken before the order is saved.
+// Prices, discount and the total are always calculated here from the
+// database, and stock (and a discount-code use) is taken before the order
+// is saved.
 const placeOrder = async (req, res) => {
     try {
         const userId = req.userId
         const requested = parseRequestedItems(req.body?.items)
         const address = parseAddress(req.body?.address)
+        const { items, subtotal } = await priceItems(requested)
 
-        const productIds = [...new Set(requested.map((line) => line.productId))]
-        const products = await productModel.find({ _id: mongoose.trusted({ $in: productIds }) })
-        const productsById = new Map(products.map((product) => [String(product._id), product]))
+        let discount
+        const couponCode = couponCodeFrom(req.body)
+        if (couponCode) {
+            const { coupon, amount: discountAmount } = await checkCoupon(couponCode, userId, subtotal)
+            discount = { code: coupon.code, type: coupon.type, value: coupon.value, amount: discountAmount }
+            await claimCouponUse(coupon)
+        }
+        const amount = roundMoney(subtotal - (discount?.amount || 0) + DELIVERY_FEE)
 
-        let subtotal = 0
-        const items = requested.map((line) => {
-            const product = productsById.get(line.productId)
-            if (!product) {
-                throw new ValidationError("An item in your cart is no longer available. Please review your cart.")
-            }
-            if (!product.sizes.includes(line.size)) {
-                throw new ValidationError(`Size ${line.size} is not available for ${product.name}`)
-            }
-            const available = stockFor(product, line.size)
-            if (line.quantity > available) {
-                throw new ValidationError(`${notEnoughStockMessage(product.name, line.size, available)}. Please update your cart.`, 409)
-            }
-            subtotal += product.price * line.quantity
-            return {
-                productId: line.productId,
-                name: product.name,
-                price: product.price,
-                image: product.image.slice(0, 1),
-                size: line.size,
-                quantity: line.quantity,
-                stockDeducted: isStockTracked(product)
-            }
-        })
-
-        const amount = roundMoney(subtotal + DELIVERY_FEE)
-
-        await reserveStock(items)
         let order
+        try {
+            await reserveStock(items)
+        } catch (error) {
+            await releaseCouponUse(discount?.code)
+            throw error
+        }
         try {
             order = await orderModel.create({
                 userId,
                 items,
                 address,
+                subtotal,
+                discount,
                 amount,
                 deliveryFee: DELIVERY_FEE,
                 paymentMethod: "COD",
@@ -108,10 +153,19 @@ const placeOrder = async (req, res) => {
             })
         } catch (error) {
             await releaseStock(items)
+            await releaseCouponUse(discount?.code)
             throw error
         }
 
         await userModel.findByIdAndUpdate(userId, { cartData: {} })
+
+        // "Save this address for next time" at checkout. Never fails the order.
+        if (req.body?.saveAddress === true) {
+            await rememberAddress(userId, address).catch((error) => console.error("Could not save address:", error.message))
+        }
+
+        emailCustomer(order, orderPlacedTemplate(order))
+        emailOwner(newOrderOwnerTemplate(order))
 
         res.json({ success: true, message: "Order placed", amount, orderId: order._id })
 
@@ -149,7 +203,10 @@ const cancelMatchingOrder = async (filter, cancelledBy) => {
         filter,
         { status: "Cancelled", cancelledAt: Date.now(), cancelledBy }
     )
-    if (order) await releaseStock(order.items)
+    if (order) {
+        await releaseStock(order.items)
+        await releaseCouponUse(order.discount?.code)
+    }
     return order
 }
 
@@ -171,6 +228,8 @@ const cancelOrder = async (req, res) => {
                 409
             )
         }
+        emailCustomer(order, orderStatusTemplate(order, "Cancelled", "customer"))
+        emailOwner(customerCancelledOwnerTemplate(order))
         res.json({ success: true, message: "Order cancelled" })
     } catch (error) {
         handleError(res, error)
@@ -204,10 +263,14 @@ const updateStatus = async (req, res) => {
             if (!exists) throw new ValidationError("Order not found", 404)
             throw new ValidationError("Cancelled orders can't be changed", 409)
         }
+        // order is the version from before the update
+        if (order.status !== status && NOTIFY_STATUSES.includes(status)) {
+            emailCustomer(order, orderStatusTemplate(order, status, "admin"))
+        }
         res.json({ success: true, message: "Status updated" })
     } catch (error) {
         handleError(res, error)
     }
 }
 
-export { placeOrder, userOrders, orderDetail, cancelOrder, allOrders, updateStatus }
+export { checkCouponForCart, placeOrder, userOrders, orderDetail, cancelOrder, allOrders, updateStatus }

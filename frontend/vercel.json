@@ -1,5 +1,20 @@
 {
   "rewrites": [
+    {
+      "source": "/sitemap.xml",
+      "destination": "https://nimora-5c23.onrender.com/sitemap.xml"
+    },
+    {
+      "source": "/product/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(facebookexternalhit|facebookcatalog|meta-externalagent|whatsapp|telegrambot|twitterbot|linkedinbot|slackbot|discordbot|pinterest|skypeuripreview|viber|snapchat|embedly|redditbot).*"
+        }
+      ],
+      "destination": "https://nimora-5c23.onrender.com/share/product/:id"
+    },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

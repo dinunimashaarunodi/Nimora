@@ -6,10 +6,12 @@ import { ShopContext } from '../context/ShopContext'
 import Title from '../components/Title'
 import { business } from '../business'
 import { formatMoney, formatDate, orderNumber, statusStyle } from '../utils/format'
+import usePageMeta from '../utils/usePageMeta'
 
 const STEPS = ['Order Placed', 'Packing', 'Shipped', 'Out for delivery', 'Delivered']
 
 const OrderDetail = () => {
+  usePageMeta('Order details')
   const { orderId } = useParams()
   const { currency, backendUrl, token, navigate, handleExpiredLogin } = useContext(ShopContext)
   const [order, setOrder] = useState(null)
@@ -65,7 +67,8 @@ const OrderDetail = () => {
   }
 
   const subtotal = order.items.reduce((sum, item) => sum + item.price * item.quantity, 0)
-  const deliveryFee = order.deliveryFee ?? Math.max(order.amount - subtotal, 0)
+  const discountAmount = order.discount?.amount || 0
+  const deliveryFee = order.deliveryFee ?? Math.max(order.amount - subtotal + discountAmount, 0)
   const isCancelled = order.status === 'Cancelled'
   const currentStep = STEPS.indexOf(order.status)
   const { address } = order
@@ -106,6 +109,9 @@ const OrderDetail = () => {
                 <p className='font-medium'>{item.name}</p>
                 <p className='text-gray-500 mt-1'>Size {item.size} · Qty {item.quantity}</p>
                 <p className='mt-1'>{currency}{formatMoney(item.price * item.quantity)}</p>
+                {order.status === 'Delivered' && item.productId && (
+                  <Link to={`/product/${item.productId}#reviews`} className='inline-block mt-2 text-sm underline'>★ Write a review</Link>
+                )}
               </div>
             </div>
           ))}
@@ -115,6 +121,9 @@ const OrderDetail = () => {
         <div className='flex flex-col gap-6 text-sm'>
           <div className='border p-4 flex flex-col gap-2'>
             <div className='flex justify-between'><span>Subtotal</span><span>{currency}{formatMoney(subtotal)}</span></div>
+            {discountAmount > 0 && (
+              <div className='flex justify-between text-green-700'><span>Discount ({order.discount.code})</span><span>−{currency}{formatMoney(discountAmount)}</span></div>
+            )}
             <div className='flex justify-between'><span>Delivery</span><span>{currency}{formatMoney(deliveryFee)}</span></div>
             <hr />
             <div className='flex justify-between font-semibold'><span>Total</span><span>{currency}{formatMoney(order.amount)}</span></div>

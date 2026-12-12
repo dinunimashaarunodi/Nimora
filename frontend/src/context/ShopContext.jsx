@@ -209,8 +209,50 @@ const ShopContextProvider = (props) => {
         setToken('')
         localStorage.removeItem('token')
         setCartItems({})
+        setWishlist([])
         navigate('/login')
     }
+
+    // ---------- Wishlist (saved on the account, so it needs a login) ----------
+    const [wishlist, setWishlist] = useState([]) // product IDs, newest first
+
+    const loadWishlist = async (userToken) => {
+        try {
+            const response = await axios.get(backendUrl + '/api/user/wishlist', { headers: { token: userToken } })
+            if (response.data.success) setWishlist(response.data.wishlist)
+        } catch (error) {
+            console.log(error)
+        }
+    }
+
+    const isInWishlist = (productId) => wishlist.includes(productId)
+
+    const toggleWishlist = async (productId) => {
+        if (!token) {
+            toast.info('Log in to save items to your wishlist', { toastId: 'wishlist-login' })
+            navigate('/login')
+            return
+        }
+        const wasSaved = wishlist.includes(productId)
+        // Show the change straight away; undo it if the server refuses
+        setWishlist((prev) => (wasSaved ? prev.filter((id) => id !== productId) : [productId, ...prev]))
+        try {
+            const response = await axios.post(backendUrl + '/api/user/wishlist/toggle', { productId }, { headers: { token } })
+            if (response.data.success) {
+                setWishlist(response.data.wishlist)
+                toast.success(response.data.message, { toastId: 'wishlist', autoClose: 1500 })
+            }
+        } catch (error) {
+            setWishlist((prev) => (wasSaved ? [productId, ...prev] : prev.filter((id) => id !== productId)))
+            if (error.response?.status === 401) return handleExpiredLogin()
+            toast.error(error.response?.data?.message || 'Could not update your wishlist')
+        }
+    }
+
+    useEffect(() => {
+        if (token) loadWishlist(token)
+        else setWishlist([])
+    }, [token])
 
     useEffect(() => {
         getProductsData()
@@ -241,7 +283,8 @@ const ShopContextProvider = (props) => {
         cartItems, addToCart, setCartItems,
         getCartCount, updateQuantity,
         getCartAmount, navigate,
-        backendUrl, token, setToken, logout, handleExpiredLogin
+        backendUrl, token, setToken, logout, handleExpiredLogin,
+        wishlist, isInWishlist, toggleWishlist
     }
 
     return (

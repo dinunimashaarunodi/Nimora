@@ -14,6 +14,14 @@ const orderItemSchema = new mongoose.Schema({
     stockDeducted: { type: Boolean, default: false }
 }, { _id: false })
 
+// The discount code used, as it was at the time of the order
+const orderDiscountSchema = new mongoose.Schema({
+    code: String,
+    type: { type: String, enum: ["percent", "fixed"] },
+    value: Number,
+    amount: Number          // rupees taken off the items
+}, { _id: false })
+
 const addressSchema = new mongoose.Schema({
     firstName: String,
     lastName: String,
@@ -29,7 +37,9 @@ const addressSchema = new mongoose.Schema({
 const orderSchema = new mongoose.Schema({
     userId: { type: String, required: true, index: true },
     items: { type: [orderItemSchema], required: true },
-    amount: { type: Number, required: true },
+    amount: { type: Number, required: true },        // what the customer pays
+    subtotal: { type: Number },                       // items, before discount
+    discount: { type: orderDiscountSchema, default: undefined },
     deliveryFee: { type: Number, default: 0 },
     address: { type: addressSchema, required: true },
     status: { type: String, required: true, enum: ORDER_STATUSES, default: "Order Placed" },

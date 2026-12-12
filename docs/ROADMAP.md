@@ -52,11 +52,12 @@ IDs like `S1` and `B2` point to findings in [SECURITY_AUDIT.md](SECURITY_AUDIT.m
 - [x] Stock per size; stock reduced when an order is placed; "out of stock" shown in the store
 - [x] Admin: edit existing products
 - [x] Admin: search for orders and products; order status filter. *Pagination later, when there are hundreds of orders.*
-- [ ] Password reset by email
-- [ ] Email verification at sign-up (**S9**)
-- [ ] Order confirmation and shipping-update emails
+- [x] Password reset by email (works once Brevo is set up: [DEPLOY_RENDER.md → Turn on emails](DEPLOY_RENDER.md#turn-on-emails-brevo-free))
+- [x] Email verification at sign-up (**S9**): a reminder, not required to order
+- [x] Order confirmation and shipping-update emails, plus new-order alerts for the owner
+- [ ] **Turn on emails:** Brevo account, sender, API key, and the Render variables — *owner* ([guide](DEPLOY_RENDER.md#turn-on-emails-brevo-free))
 - [x] Order detail page for customers; customer cancellation while the status is still "Order Placed"
-- [ ] Legal pages: Privacy Policy, Terms, Return/Refund Policy, Shipping Policy
+- [ ] Legal pages: Privacy Policy, Terms, Return/Refund Policy, Shipping Policy — *waiting for the owner's policy details*
 - [x] Merge the guest cart into the saved cart on login (**B3**)
 - [x] Delete Cloudinary images when a product is removed (**S8**) — *done early, 2026-12-12*
 - [ ] "Delivery" and "Privacy policy" footer links, once those pages exist
@@ -64,7 +65,7 @@ IDs like `S1` and `B2` point to findings in [SECURITY_AUDIT.md](SECURITY_AUDIT.m
 - [ ] Move the backend to a paid Render plan so it doesn't sleep, once the shop has regular customers
 - [ ] MongoDB Atlas: enable backups. An IP allowlist instead of `0.0.0.0/0` needs a host with fixed outbound IPs, i.e. a paid plan (**S12**)
 - [x] Clean up dependencies; `npm audit` in all three apps (**S13**). Mongoose upgraded 8 → 9.
-- [ ] Make the newsletter and contact form work, or remove them
+- [x] Newsletter and contact form work; admin **Messages** and **Subscribers** pages
 - [x] Get the delivery fee and per-item limit from the server (`/api/config`). Currency stays `Rs.` in the frontend.
 
 ## Phase 3 — Growth
@@ -73,21 +74,21 @@ IDs like `S1` and `B2` point to findings in [SECURITY_AUDIT.md](SECURITY_AUDIT.m
 - [ ] Admin accounts stored in the database, with roles, 2FA and an audit log (**S4**)
 - [ ] httpOnly cookie sessions, refresh tokens, token revocation, CSP headers (**S5**)
 - [ ] Server-side search, filtering and pagination for the catalog
-- [ ] Real product reviews (verified buyers only)
-- [ ] Wishlist, saved addresses, user profile
-- [ ] Discount codes; shipping rules; tax
-- [ ] Sales dashboard (revenue, top products, orders per day)
-- [ ] SEO: per-product meta tags, sitemap.xml
-- [ ] Automated tests + CI (GitHub Actions)
+- [x] Real product reviews (only customers with a delivered order; admin can hide or delete)
+- [x] Wishlist, saved addresses, user profile (change name and password)
+- [x] Discount codes (% off and fixed amount off; no free-delivery codes)
+- [ ] Shipping rules (e.g. different fees by area); tax
+- [x] Sales dashboard (revenue, top products, orders per day, low stock, needs-attention list)
+- [x] SEO: page titles and descriptions, sitemap.xml, robots.txt, product link previews for WhatsApp/Facebook
+- [x] Automated tests in `backend/tests` + CI (GitHub Actions: tests, audits, builds)
 - [ ] Error monitoring (e.g. Sentry) and structured logs
 
 ---
 
 ## Open questions for the owner
 
-1. **Emails** (password reset, sign-up verification, order confirmation): which email service? A free option is **Resend** or **Brevo** (about 100–300 emails a day free). It needs a sending address; a domain of your own (e.g. `nimora.lk`) works best.
-2. **Legal pages:** how long does delivery take, and which areas do you deliver to? For returns within 7 days: who pays return delivery, and is it a refund or an exchange only?
-3. **Newsletter box and contact form:** make them save emails/messages, or remove them for now?
+1. **Legal pages** (when you're ready): how long does delivery take, and which areas do you deliver to? For returns within 7 days: who pays return delivery, and is it a refund or an exchange only?
+2. **Email confirmation:** keep it as a reminder only (now), or require a confirmed email before ordering?
 
 ## Decisions made
 
@@ -102,4 +103,9 @@ IDs like `S1` and `B2` point to findings in [SECURITY_AUDIT.md](SECURITY_AUDIT.m
 | 2026-12-12 | No newsletter discount: the "20% off" offer was removed. |
 | 2026-12-12 | "24/7 customer support" is accurate and stays. |
 | 2026-12-12 | Owner can't sign in to AWS: the backend moves to **Render** (free plan to start). Store and admin stay on Vercel. |
+| 2026-12-12 | **No domain yet.** Emails go through **Brevo** (free) from the shop Gmail. Render's free plan blocks SMTP. |
+| 2026-12-12 | Policies (legal pages) will be written later. |
+| 2026-12-12 | Newsletter and contact form: **make them work** (saved, shown in the admin). |
+| 2026-12-12 | **Reviews:** only customers whose order was delivered. They appear straight away; the admin can hide or delete them. |
+| 2026-12-12 | **Discount codes:** % off and fixed amount off, on the items only. **No free-delivery codes.** |
 | 2026-12-12 | Start with a **new, empty Atlas database**, created in **AWS Mumbai**. The backend runs in Render **Singapore**, the nearest Render region. |
