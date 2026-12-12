@@ -1,7 +1,9 @@
 // Store-wide business rules. The backend is the source of truth for these:
 // never trust prices, fees or statuses sent by a client.
 
-export const DELIVERY_FEE = 10
+// In Sri Lankan Rupees. Keep in sync with delivery_fee in
+// frontend/src/context/ShopContext.jsx (shown in the cart before checkout).
+export const DELIVERY_FEE = 350
 
 export const ORDER_STATUSES = [
     "Order Placed",

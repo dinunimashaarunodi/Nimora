@@ -5,6 +5,54 @@ IDs (`S1`, `B2`, …) refer to [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
 
 ---
 
+## 2026-12-12 — Starter catalog removed, real store details added
+
+### Products
+- The owner decided to remove every starter product and add a new catalog with correct rupee prices.
+- **New script `npm run clear-products`** (`backend/scripts/clearProducts.js`). It must be run on the EC2 server, because this computer has no database credentials. By default it is a dry run; with `-- --yes` it:
+  1. saves a backup to `backend/backups/` (git-ignored)
+  2. deletes the product images from Cloudinary, except images that past orders still show
+  3. deletes all products
+  4. empties customers' saved carts
+  
+  Orders are not touched.
+- **S8 fixed:** removing a product in the admin dashboard now also deletes its images from Cloudinary (unless an order still shows them). If Cloudinary fails, the product is still removed and the error is logged.
+- **Starter catalog removed from the code:** deleted `backend/seed.js`, the `seed` npm script, 56 sample product images, and the unused sample `products` list in `frontend/src/assets/assets.js`. Nobody can re-add the old dollar-priced products by accident.
+- The cart badge no longer counts items whose product has been deleted.
+
+### B7 — Real store content (replaces the "Forever" template text)
+- **New file `frontend/src/business.js`** holds the address, phone and email in one place:
+  - Address: Morawaka, Matara, Sri Lanka
+  - Phone: 076 480 1658 (tap to call: `tel:+94764801658`)
+  - Email: dinunimashaarunodi@gmail.com
+- **Footer:**
+  - new description of Nimora
+  - real contact details
+  - working links (Home, Collection, About us, Contact); the "Delivery" and "Privacy policy" entries were removed because those pages don't exist yet
+  - "Copyright © <current year> Nimora"
+- **Contact page:** real address, phone and email (clickable). Removed "Careers at Forever" and the non-working "Explore Jobs" button. Added a short "how we can help" line.
+- **About page:** new clothing-focused text (who Nimora is, how pieces are chosen, mission) and rewritten "Why choose us" cards. Spelling errors fixed.
+- **Home page:** real subtitles for Latest Collection and Best Sellers. Newsletter subtitle replaced. Spelling fixes in the policy strip.
+- **Admin header:** "Store Admin" → "Nimora Admin".
+
+### Owner decisions applied
+- **Delivery fee is Rs. 350** (was 10). It is set in `backend/config/shop.js`, which the server uses to charge, and in `frontend/src/context/ShopContext.jsx`, which the cart uses for display. Keep the two in sync.
+- **Newsletter:** removed the "Subscribe now & get 20% off" promise. It now says "Subscribe to our newsletter".
+- "24/7 customer support" confirmed accurate and kept.
+
+### How it was checked
+- Tests for the image helper (stubbed Cloudinary and database):
+  - image IDs worked out correctly from URLs
+  - other accounts' and non-Cloudinary URLs ignored
+  - images used by orders kept
+  - IDs sent in batches of at most 100
+  - removing a product still works if Cloudinary is down
+- The Phase 1 backend tests still pass.
+- Both apps build, and the linters show no errors.
+- `npm run clear-products` was run locally and stopped safely: no credentials here. **Not yet run against the live database.**
+
+---
+
 ## 2026-12-12 — Phase 1: security fixes and bug fixes
 
 ### Backend

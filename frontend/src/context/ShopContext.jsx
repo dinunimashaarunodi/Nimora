@@ -11,7 +11,9 @@ const backendUrl = import.meta.env.VITE_BACKEND_URL
 const ShopContextProvider = (props) => {
 
     const currency = 'Rs. ';
-    const delivery_fee = 10;
+    // Display only: the server adds its own DELIVERY_FEE (backend/config/shop.js).
+    // Keep the two values the same.
+    const delivery_fee = 350;
     const [search, setSearch] = useState('');
     const [showSearch, setShowSearch] = useState(false);
     const [cartItems, setCartItems] = useState({});
@@ -62,6 +64,8 @@ const ShopContextProvider = (props) => {
     const getCartCount = () => {
         let totalCount = 0;
         for (const items in cartItems) {
+            // Don't count products that no longer exist in the store
+            if (!products.some((product) => product._id === items)) continue;
             for (const item in cartItems[items]) {
                 if (cartItems[items][item] > 0) {
                     totalCount += cartItems[items][item];

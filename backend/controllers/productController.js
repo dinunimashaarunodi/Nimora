@@ -1,6 +1,7 @@
 import fs from "fs"
 import { v2 as cloudinary } from "cloudinary"
 import productModel from "../models/productModel.js"
+import { deleteUnusedImages } from "../utils/productImages.js"
 import { CATEGORIES, SUB_CATEGORIES, SIZES, MAX_PRODUCT_PRICE } from "../config/shop.js"
 import {
     ValidationError, handleError, requireString, requireObjectId, requireOneOf, roundMoney
@@ -112,6 +113,15 @@ const removeProduct = async (req, res) => {
         if (!product) {
             throw new ValidationError("Product not found", 404)
         }
+
+        // The product is gone either way; a Cloudinary failure only leaves
+        // unused images behind, so log it instead of failing the request.
+        try {
+            await deleteUnusedImages(product.image)
+        } catch (error) {
+            console.error("Could not delete product images from Cloudinary:", error)
+        }
+
         res.json({ success: true, message: "Product removed" })
     } catch (error) {
         handleError(res, error)

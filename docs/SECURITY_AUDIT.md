@@ -60,7 +60,7 @@ No endpoint checked the type or shape of incoming data. Effects:
 |---|---|---|
 | S6 | CORS allowed *every* origin when `ALLOWED_ORIGINS` was empty | ✅ now refuses all |
 | S7 | Image uploads had no size limit and no image-type check; temp files leaked on failure | ✅ |
-| S8 | Deleting a product left its images on Cloudinary | ⬜ |
+| S8 | Deleting a product left its images on Cloudinary | ✅ images deleted unless an order still shows them |
 | S9 | Emails weren't lowercased (`A@x.com` and `a@x.com` became two accounts); no email verification; weak password rule | 🚧 lowercasing done; verification still open |
 | S10 | Missing fields caused 500 errors (e.g. `password.length` with no password) | ✅ covered by S3 |
 | S11 | HTTPS was "recommended" in the README; it's required | ⬜ to do on the server |
@@ -78,4 +78,4 @@ No endpoint checked the type or shape of incoming data. Effects:
 | B4 | Admin dashboard stays "logged in" with an expired token | ✅ |
 | B5 | Product page shows hard-coded fake ratings ("4 stars (122)") | ✅ removed |
 | B6 | Product page "Description" tab shows tutorial filler text, not the product description | ✅ |
-| B7 | Leftover template content: "Forever" brand, `forever.com` emails, fake US address, Lorem Ipsum | ⬜ waiting for real business details |
+| B7 | Leftover template content: "Forever" brand, `forever.com` emails, fake US address, Lorem Ipsum | ✅ replaced with real Nimora details |

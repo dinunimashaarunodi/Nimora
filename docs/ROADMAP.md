@@ -21,11 +21,15 @@ IDs like `S1` and `B2` point to findings in [SECURITY_AUDIT.md](SECURITY_AUDIT.m
 - [x] **B5** Remove the fake star ratings and review count
 - [x] **B6** Show the real product description in the Description tab
 - [x] Switch the currency display from `$` to `Rs.` (store and admin)
-- [ ] Set the delivery fee in rupees (`backend/config/shop.js` and `frontend/src/context/ShopContext.jsx`) — *waiting for the amount*
-- [ ] **B7** Replace "Forever" branding, fake address and Lorem Ipsum with real Nimora content — *needs business details from the owner*
+- [x] Set the delivery fee to Rs. 350 (`backend/config/shop.js` and `frontend/src/context/ShopContext.jsx`)
+- [x] **B7** Replace "Forever" branding, fake address and Lorem Ipsum with real Nimora content
+- [x] Remove the starter catalog from the code (seed script, sample images) and add the `clear-products` script
+- [ ] **Run `npm run clear-products -- --yes` on the EC2 server** to delete the old products — *after deploying this version*
+- [ ] Add the new products with rupee prices through the admin dashboard — *owner*
+- [x] Newsletter box: removed the "20% off" offer; it now says "Subscribe to our newsletter"
 - [ ] **S11** Make HTTPS mandatory on the EC2 backend (Certbot) — *server task; README already updated*
 - [ ] Manually test Phase 1 against a real database: sign up → add to cart → checkout → order appears in admin → change its status
-- [ ] Deploy the Phase 1 changes: backend to EC2, then frontend and admin to Vercel straight after; add `TRUST_PROXY=1` to the server's `.env`
+- [ ] Deploy: backend to EC2 (`git pull`, `npm install`, add `TRUST_PROXY=1` to `.env`, `pm2 restart nimora-backend`), then frontend and admin to Vercel straight after
 
 ## Phase 2 — Before public launch
 
@@ -38,7 +42,9 @@ IDs like `S1` and `B2` point to findings in [SECURITY_AUDIT.md](SECURITY_AUDIT.m
 - [ ] Order detail page for customers; customer cancellation while the status is still "Order Placed"
 - [ ] Legal pages: Privacy Policy, Terms, Return/Refund Policy, Shipping Policy
 - [ ] Merge the guest cart into the saved cart on login (**B3**)
-- [ ] Delete Cloudinary images when a product is removed (**S8**)
+- [x] Delete Cloudinary images when a product is removed (**S8**) — *done early, 2026-12-12*
+- [ ] "Delivery" and "Privacy policy" footer links, once those pages exist
+- [ ] A "New collection coming soon" message while the store has no products
 - [ ] MongoDB Atlas: IP allowlist instead of `0.0.0.0/0`; enable backups (**S12**)
 - [ ] Clean up dependencies; `npm audit` in all three apps (**S13**)
 - [ ] Make the newsletter and contact form work, or remove them
@@ -62,9 +68,7 @@ IDs like `S1` and `B2` point to findings in [SECURITY_AUDIT.md](SECURITY_AUDIT.m
 
 ## Open questions for the owner
 
-1. Business details for the storefront (B7): store name, address, phone, contact email, About text.
-2. **Delivery fee in rupees.** It is still `10`, which was meant as $10 and is now Rs. 10. What should it be? Is delivery free above a certain order value?
-3. **Product prices.** The starter catalog prices (100–300) were dollar amounts and now show as Rs. 100–300. Re-price the products in the admin panel, or replace the starter catalog with your real products.
+_None right now._
 
 ## Decisions made
 
@@ -73,3 +77,8 @@ IDs like `S1` and `B2` point to findings in [SECURITY_AUDIT.md](SECURITY_AUDIT.m
 | 2026-12-12 | Currency is **Sri Lankan Rupees (Rs.)**. Online payments will use **PayHere** (Phase 3). |
 | 2026-12-12 | Product page claims are true and stay: "100% Original Product" and "7-day return and exchange". The Return Policy page (Phase 2) must match the 7 days. |
 | 2026-12-12 | HTTPS is **not yet** set up on the EC2 backend; S11 stays open. |
+| 2026-12-12 | **Remove all starter products**; the owner will add a new catalog with correct rupee prices. |
+| 2026-12-12 | Public contact details: Morawaka, Matara, Sri Lanka · 076 480 1658 · dinunimashaarunodi@gmail.com |
+| 2026-12-12 | Delivery fee: **Rs. 350** flat per order. |
+| 2026-12-12 | No newsletter discount: the "20% off" offer was removed. |
+| 2026-12-12 | "24/7 customer support" is accurate and stays. |

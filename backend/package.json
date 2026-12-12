@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "server": "nodemon server.js",
-    "seed": "node seed.js"
+    "clear-products": "node scripts/clearProducts.js"
   },
   "author": "",
   "license": "ISC",

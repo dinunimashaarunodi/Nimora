@@ -34,15 +34,19 @@ cd frontend && npm install && npm run dev     # http://localhost:5173
 cd admin && npm install && npm run dev        # http://localhost:5174 (or next free port)
 ```
 
-### Seeding the starter catalog
+### Products
 
-Once `backend/.env` has real `MONGODB_URI` and `CLOUDINARY_*` values, run:
+Products are added and removed through the admin dashboard. (The old starter catalog and its seed script were removed on 2026-12-12.)
+
+To remove **every** product at once (for example, to start a new catalog), run this on the machine whose `backend/.env` has the real `MONGODB_URI` and `CLOUDINARY_*` values:
 
 ```
-cd backend && npm run seed
+cd backend
+npm run clear-products            # dry run: shows what would be deleted
+npm run clear-products -- --yes   # really deletes
 ```
 
-This uploads the 52 starter product images to Cloudinary and creates the matching products in MongoDB. It's a one-time operation — it skips itself if products already exist. After this, the admin dashboard can be used to add/remove products going forward.
+This saves a backup to `backend/backups/`, then deletes the product images from Cloudinary (except images that past orders still show), deletes all products, and empties customers' saved carts. Orders are not touched.
 
 ## Setting up the required accounts
 
@@ -119,7 +123,7 @@ Run locally: `node -e "console.log(require('crypto').randomBytes(48).toString('h
 ### After deploying
 1. On the EC2 instance, set `ALLOWED_ORIGINS` in `backend/.env` to your two Vercel URLs (comma-separated), e.g.
    `https://nimora.vercel.app,https://nimora-admin.vercel.app` — then `pm2 restart nimora-backend` so CORS allows them.
-2. Run the seed script once (locally, pointed at the production `MONGODB_URI`/`CLOUDINARY_*`) to populate the live catalog, or add products by hand through the deployed admin dashboard.
+2. Add products through the deployed admin dashboard.
 
 ## Notes on current scope
 
