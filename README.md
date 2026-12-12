@@ -6,6 +6,8 @@ Three apps in this repo:
 - `frontend/` — customer-facing store (React + Vite + Tailwind)
 - `admin/` — admin dashboard for managing products and orders (React + Vite + Tailwind)
 
+Project progress is tracked in [`docs/`](docs/): [roadmap](docs/ROADMAP.md), [changelog](docs/CHANGELOG.md) and [security audit](docs/SECURITY_AUDIT.md).
+
 ## Local development
 
 Each app needs its own `.env` (copy from the matching `.env.sample`).
@@ -21,7 +23,8 @@ Backend `.env` needs:
 - `JWT_SECRET` — any long random string
 - `ADMIN_EMAIL` / `ADMIN_PASSWORD` — credentials for logging into the admin dashboard
 - `CLOUDINARY_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_SECRET_KEY` — for product image uploads
-- `ALLOWED_ORIGINS` — comma-separated frontend origins allowed to call the API
+- `ALLOWED_ORIGINS` — comma-separated frontend origins allowed to call the API. If empty, all cross-origin requests are refused.
+- `TRUST_PROXY` — number of reverse proxies in front of the API (default `1` for nginx). Needed so rate limits apply per visitor. Use `0` if there is no proxy.
 
 Run each app:
 
@@ -31,15 +34,19 @@ cd frontend && npm install && npm run dev     # http://localhost:5173
 cd admin && npm install && npm run dev        # http://localhost:5174 (or next free port)
 ```
 
-### Seeding the starter catalog
+### Products
 
-Once `backend/.env` has real `MONGODB_URI` and `CLOUDINARY_*` values, run:
+Products are added and removed through the admin dashboard. (The old starter catalog and its seed script were removed on 2026-12-12.)
+
+To remove **every** product at once (for example, to start a new catalog), run this on the machine whose `backend/.env` has the real `MONGODB_URI` and `CLOUDINARY_*` values:
 
 ```
-cd backend && npm run seed
+cd backend
+npm run clear-products            # dry run: shows what would be deleted
+npm run clear-products -- --yes   # really deletes
 ```
 
-This uploads the 52 starter product images to Cloudinary and creates the matching products in MongoDB. It's a one-time operation — it skips itself if products already exist. After this, the admin dashboard can be used to add/remove products going forward.
+This saves a backup to `backend/backups/`, then deletes the product images from Cloudinary (except images that past orders still show), deletes all products, and empties customers' saved carts. Orders are not touched.
 
 ## Setting up the required accounts
 
@@ -58,7 +65,11 @@ Run locally: `node -e "console.log(require('crypto').randomBytes(48).toString('h
 
 ## Deployment
 
-### Backend → AWS EC2
+### Backend → Render (current)
+
+The backend is deployed on Render using the Blueprint in [`render.yaml`](render.yaml). It has automatic HTTPS and redeploys on every push to `main`. Follow the step-by-step guide: **[docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md)**.
+
+### Backend → AWS EC2 (previous setup, kept for reference)
 1. Launch a free-tier-eligible EC2 instance (Ubuntu 22.04, t2.micro/t3.micro). Allocate an Elastic IP and associate it with the instance so the address stays fixed across restarts.
 2. Security group: allow inbound SSH (22, restricted to your IP), HTTP (80), and HTTPS (443).
 3. SSH in, install Node.js and git, then:
@@ -100,7 +111,11 @@ Run locally: `node -e "console.log(require('crypto').randomBytes(48).toString('h
    }
    ```
    Then `sudo nginx -t && sudo systemctl reload nginx`.
-7. (Recommended) Point a domain at the Elastic IP and use Certbot for a free TLS cert, so the API is served over HTTPS.
+7. **(Required)** Point a domain at the Elastic IP and use Certbot for a free TLS cert, so the API is served over HTTPS. Passwords and login tokens are sent to the API, and the HTTPS sites on Vercel can't call an HTTP API anyway (browsers block it as mixed content):
+   ```
+   sudo apt install -y certbot python3-certbot-nginx
+   sudo certbot --nginx -d api.yourdomain.com
+   ```
 8. Add the instance's Elastic IP to MongoDB Atlas Network Access (see above).
 
 ### Frontend & Admin → Vercel
@@ -112,7 +127,7 @@ Run locally: `node -e "console.log(require('crypto').randomBytes(48).toString('h
 ### After deploying
 1. On the EC2 instance, set `ALLOWED_ORIGINS` in `backend/.env` to your two Vercel URLs (comma-separated), e.g.
    `https://nimora.vercel.app,https://nimora-admin.vercel.app` — then `pm2 restart nimora-backend` so CORS allows them.
-2. Run the seed script once (locally, pointed at the production `MONGODB_URI`/`CLOUDINARY_*`) to populate the live catalog, or add products by hand through the deployed admin dashboard.
+2. Add products through the deployed admin dashboard.
 
 ## Notes on current scope
 

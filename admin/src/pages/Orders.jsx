@@ -9,6 +9,7 @@ const statusOptions = [
   'Shipped',
   'Out for delivery',
   'Delivered',
+  'Cancelled',
 ]
 
 const Orders = ({ token }) => {

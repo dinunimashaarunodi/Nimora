@@ -10,8 +10,10 @@ const backendUrl = import.meta.env.VITE_BACKEND_URL
 
 const ShopContextProvider = (props) => {
 
-    const currency = '$';
-    const delivery_fee = 10;
+    const currency = 'Rs. ';
+    // Display only: the server adds its own DELIVERY_FEE (backend/config/shop.js).
+    // Keep the two values the same.
+    const delivery_fee = 350;
     const [search, setSearch] = useState('');
     const [showSearch, setShowSearch] = useState(false);
     const [cartItems, setCartItems] = useState({});
@@ -45,16 +47,25 @@ const ShopContextProvider = (props) => {
             try {
                 await axios.post(backendUrl + '/api/cart/add', { itemId, size }, { headers: { token } })
             } catch (error) {
-                console.log(error)
-                toast.error('Could not sync cart, please try again')
+                handleCartSyncError(error)
             }
         }
+    }
+
+    // The server refused the change (e.g. quantity limit): show why, and
+    // reload the saved cart so the screen matches what the server has.
+    const handleCartSyncError = (error) => {
+        console.log(error)
+        toast.error(error.response?.data?.message || 'Could not sync cart, please try again')
+        if (token) getUserCart(token)
     }
 
 
     const getCartCount = () => {
         let totalCount = 0;
         for (const items in cartItems) {
+            // Don't count products that no longer exist in the store
+            if (!products.some((product) => product._id === items)) continue;
             for (const item in cartItems[items]) {
                 if (cartItems[items][item] > 0) {
                     totalCount += cartItems[items][item];
@@ -66,15 +77,20 @@ const ShopContextProvider = (props) => {
 
     const updateQuantity = async (itemId, size, quantity) => {
         let cartData = structuredClone(cartItems);
-        cartData[itemId][size] = quantity;
+        if (!cartData[itemId]) cartData[itemId] = {};
+        if (quantity > 0) {
+            cartData[itemId][size] = quantity;
+        } else {
+            delete cartData[itemId][size];
+            if (Object.keys(cartData[itemId]).length === 0) delete cartData[itemId];
+        }
         setCartItems(cartData);
 
         if (token) {
             try {
                 await axios.post(backendUrl + '/api/cart/update', { itemId, size, quantity }, { headers: { token } })
             } catch (error) {
-                console.log(error)
-                toast.error('Could not sync cart, please try again')
+                handleCartSyncError(error)
             }
         }
     }

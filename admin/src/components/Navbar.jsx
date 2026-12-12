@@ -7,7 +7,7 @@ const Navbar = ({ setToken }) => {
   return (
     <div className="flex items-center justify-between border-b border-gray-200 bg-white px-4 py-3 sm:px-8">
       <p className="text-lg font-semibold tracking-tight text-gray-800">
-        Store <span className="text-gray-400">Admin</span>
+        Nimora <span className="text-gray-400">Admin</span>
       </p>
       <button
         onClick={logout}

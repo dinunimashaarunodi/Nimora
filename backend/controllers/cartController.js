@@ -1,74 +1,86 @@
 import userModel from "../models/userModel.js"
+import productModel from "../models/productModel.js"
+import { MAX_QUANTITY_PER_LINE } from "../config/shop.js"
+import { ValidationError, handleError, requireObjectId, requireString, requireInt } from "../utils/validate.js"
+
+const findUser = async (userId) => {
+    const user = await userModel.findById(userId)
+    if (!user) throw new ValidationError("User not found", 404)
+    return user
+}
+
+// The product must exist and offer this size before it can go in a cart.
+// This also guarantees cart keys are only real product IDs and sizes.
+const checkProductSize = async (itemId, size) => {
+    const product = await productModel.findById(itemId)
+    if (!product) throw new ValidationError("Product not found", 404)
+    if (!product.sizes.includes(size)) {
+        throw new ValidationError(`Size ${size} is not available for this product`)
+    }
+}
 
 // POST /api/cart/add
 const addToCart = async (req, res) => {
     try {
-        const { userId, itemId, size } = req.body
+        const itemId = requireObjectId(req.body?.itemId, "Product")
+        const size = requireString(req.body?.size, "Size", { max: 10 })
 
-        const userData = await userModel.findById(userId)
-        if (!userData) {
-            return res.status(404).json({ success: false, message: "User not found" })
+        const user = await findUser(req.userId)
+        await checkProductSize(itemId, size)
+
+        const cartData = structuredClone(user.cartData || {})
+        const current = cartData[itemId]?.[size] || 0
+        if (current >= MAX_QUANTITY_PER_LINE) {
+            throw new ValidationError(`You can add at most ${MAX_QUANTITY_PER_LINE} of one item`)
         }
 
-        let cartData = structuredClone(userData.cartData || {})
+        cartData[itemId] = { ...cartData[itemId], [size]: current + 1 }
 
-        if (cartData[itemId]) {
-            cartData[itemId][size] = (cartData[itemId][size] || 0) + 1
-        } else {
-            cartData[itemId] = { [size]: 1 }
-        }
-
-        await userModel.findByIdAndUpdate(userId, { cartData })
+        await userModel.findByIdAndUpdate(req.userId, { cartData })
         res.json({ success: true, message: "Added to cart" })
 
     } catch (error) {
-        console.log(error)
-        res.status(500).json({ success: false, message: "Something went wrong" })
+        handleError(res, error)
     }
 }
 
 // POST /api/cart/update
+// quantity 0 removes the line.
 const updateCart = async (req, res) => {
     try {
-        const { userId, itemId, size, quantity } = req.body
+        const itemId = requireObjectId(req.body?.itemId, "Product")
+        const size = requireString(req.body?.size, "Size", { max: 10 })
+        const quantity = requireInt(req.body?.quantity, "Quantity", { min: 0, max: MAX_QUANTITY_PER_LINE })
 
-        const userData = await userModel.findById(userId)
-        if (!userData) {
-            return res.status(404).json({ success: false, message: "User not found" })
-        }
+        const user = await findUser(req.userId)
+        const cartData = structuredClone(user.cartData || {})
 
-        let cartData = structuredClone(userData.cartData || {})
-
-        if (!cartData[itemId]) cartData[itemId] = {}
-
-        if (quantity <= 0) {
-            delete cartData[itemId][size]
-            if (Object.keys(cartData[itemId]).length === 0) delete cartData[itemId]
+        if (quantity === 0) {
+            // Removing is always allowed, even if the product has since been deleted
+            if (cartData[itemId] && Object.hasOwn(cartData[itemId], size)) {
+                delete cartData[itemId][size]
+                if (Object.keys(cartData[itemId]).length === 0) delete cartData[itemId]
+            }
         } else {
-            cartData[itemId][size] = quantity
+            await checkProductSize(itemId, size)
+            cartData[itemId] = { ...cartData[itemId], [size]: quantity }
         }
 
-        await userModel.findByIdAndUpdate(userId, { cartData })
+        await userModel.findByIdAndUpdate(req.userId, { cartData })
         res.json({ success: true, message: "Cart updated" })
 
     } catch (error) {
-        console.log(error)
-        res.status(500).json({ success: false, message: "Something went wrong" })
+        handleError(res, error)
     }
 }
 
 // POST /api/cart/get
 const getUserCart = async (req, res) => {
     try {
-        const { userId } = req.body
-        const userData = await userModel.findById(userId)
-        if (!userData) {
-            return res.status(404).json({ success: false, message: "User not found" })
-        }
-        res.json({ success: true, cartData: userData.cartData || {} })
+        const user = await findUser(req.userId)
+        res.json({ success: true, cartData: user.cartData || {} })
     } catch (error) {
-        console.log(error)
-        res.status(500).json({ success: false, message: "Something went wrong" })
+        handleError(res, error)
     }
 }
 

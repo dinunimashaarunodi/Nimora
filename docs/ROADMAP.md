@@ -1,0 +1,92 @@
+# Nimora Roadmap
+
+What's planned, what's in progress, and what's done. Tick the box when an item is finished, and add an entry to [CHANGELOG.md](CHANGELOG.md).
+IDs like `S1` and `B2` point to findings in [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
+
+**Last updated:** 2026-12-12
+
+---
+
+## Phase 1 — Urgent fixes (security & broken features)
+
+- [x] **S1** Calculate order totals on the server; ignore prices sent by the browser
+- [x] **S2** Trust the nginx proxy so rate limiting works per visitor
+- [x] **S3** Validate input on every API endpoint; sanitize MongoDB query filters
+- [x] **S14** Allow only a fixed list of order statuses
+- [x] **S6** CORS refuses all origins when `ALLOWED_ORIGINS` is empty
+- [x] **S7** Upload limits: 5 MB, image files only, temp files always cleaned up
+- [x] **B1** Fix the cart page crash when a product has been deleted
+- [x] **B2** Fix "Related products" links
+- [x] **B4** Admin dashboard logs out automatically when its token expires
+- [x] **B5** Remove the fake star ratings and review count
+- [x] **B6** Show the real product description in the Description tab
+- [x] Switch the currency display from `$` to `Rs.` (store and admin)
+- [x] Set the delivery fee to Rs. 350 (`backend/config/shop.js` and `frontend/src/context/ShopContext.jsx`)
+- [x] **B7** Replace "Forever" branding, fake address and Lorem Ipsum with real Nimora content
+- [x] Remove the starter catalog from the code (seed script, sample images) and add the `clear-products` script
+- [x] Newsletter box: removed the "20% off" offer; it now says "Subscribe to our newsletter"
+- [x] Prepare a Render deployment for the backend instead of AWS (`render.yaml`, [DEPLOY_RENDER.md](DEPLOY_RENDER.md))
+
+### Go live (follow [DEPLOY_RENDER.md](DEPLOY_RENDER.md))
+- [ ] Merge `Nimasha` into `main` and push to GitHub — *waiting for owner's OK*
+- [ ] Guide steps 2–5: Atlas access, create the Render service, point both Vercel projects at it — *owner*
+- [ ] Guide step 6: check the IP setting with `/api/client-ip`, then remove `SHOW_CLIENT_IP` — *owner*
+- [ ] **S11** HTTPS for the backend — *automatic once it runs on Render*
+- [ ] Guide step 7: remove the old products with `npm run clear-products -- --yes`, from your own computer
+- [ ] Guide step 8: test the live shop (add product → sign up → cart → checkout → admin status change)
+- [ ] Add the new products with rupee prices through the admin dashboard — *owner*
+- [ ] **S15** Guide step 9: cut off the old EC2 backend by deleting the old Atlas database user. When AWS access is back: terminate EC2, release the Elastic IP, check billing.
+
+## Phase 2 — Before public launch
+
+- [ ] Stock per size; stock reduced when an order is placed; "out of stock" shown in the store
+- [ ] Admin: edit existing products
+- [ ] Admin: pagination and search for orders and products
+- [ ] Password reset by email
+- [ ] Email verification at sign-up (**S9**)
+- [ ] Order confirmation and shipping-update emails
+- [ ] Order detail page for customers; customer cancellation while the status is still "Order Placed"
+- [ ] Legal pages: Privacy Policy, Terms, Return/Refund Policy, Shipping Policy
+- [ ] Merge the guest cart into the saved cart on login (**B3**)
+- [x] Delete Cloudinary images when a product is removed (**S8**) — *done early, 2026-12-12*
+- [ ] "Delivery" and "Privacy policy" footer links, once those pages exist
+- [ ] A "New collection coming soon" message while the store has no products
+- [ ] Move the backend to a paid Render plan so it doesn't sleep, once the shop has regular customers
+- [ ] MongoDB Atlas: enable backups. An IP allowlist instead of `0.0.0.0/0` needs a host with fixed outbound IPs, i.e. a paid plan (**S12**)
+- [ ] Clean up dependencies; `npm audit` in all three apps (**S13**)
+- [ ] Make the newsletter and contact form work, or remove them
+- [ ] Get delivery fee and currency from the server instead of hard-coding them on the frontend
+
+## Phase 3 — Growth
+
+- [ ] Online payments with PayHere (LKR), confirmed with its server-to-server notification; refunds. Remove the unused `stripe` and `razorpay` packages.
+- [ ] Admin accounts stored in the database, with roles, 2FA and an audit log (**S4**)
+- [ ] httpOnly cookie sessions, refresh tokens, token revocation, CSP headers (**S5**)
+- [ ] Server-side search, filtering and pagination for the catalog
+- [ ] Real product reviews (verified buyers only)
+- [ ] Wishlist, saved addresses, user profile
+- [ ] Discount codes; shipping rules; tax
+- [ ] Sales dashboard (revenue, top products, orders per day)
+- [ ] SEO: per-product meta tags, sitemap.xml
+- [ ] Automated tests + CI (GitHub Actions)
+- [ ] Error monitoring (e.g. Sentry) and structured logs
+
+---
+
+## Open questions for the owner
+
+_None right now._
+
+## Decisions made
+
+| Date | Decision |
+|---|---|
+| 2026-12-12 | Currency is **Sri Lankan Rupees (Rs.)**. Online payments will use **PayHere** (Phase 3). |
+| 2026-12-12 | Product page claims are true and stay: "100% Original Product" and "7-day return and exchange". The Return Policy page (Phase 2) must match the 7 days. |
+| 2026-12-12 | HTTPS is **not yet** set up on the EC2 backend; S11 stays open. |
+| 2026-12-12 | **Remove all starter products**; the owner will add a new catalog with correct rupee prices. |
+| 2026-12-12 | Public contact details: Morawaka, Matara, Sri Lanka · 076 480 1658 · dinunimashaarunodi@gmail.com |
+| 2026-12-12 | Delivery fee: **Rs. 350** flat per order. |
+| 2026-12-12 | No newsletter discount: the "20% off" offer was removed. |
+| 2026-12-12 | "24/7 customer support" is accurate and stays. |
+| 2026-12-12 | Owner can't sign in to AWS: the backend moves to **Render** (free plan to start). Store and admin stay on Vercel. |

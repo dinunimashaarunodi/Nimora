@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Route, Routes } from 'react-router-dom'
-import { ToastContainer } from 'react-toastify'
+import axios from 'axios'
+import { ToastContainer, toast } from 'react-toastify'
 import 'react-toastify/dist/ReactToastify.css'
 
 import Navbar from './components/Navbar'
@@ -18,6 +19,24 @@ const App = () => {
       localStorage.setItem('token', token)
     }
   }, [token])
+
+  // Expired or invalid session: the API answers 401 to a request that sent
+  // a token. Log out so the admin sees the login screen instead of a dashboard
+  // where every action fails.
+  useEffect(() => {
+    const interceptor = axios.interceptors.response.use(
+      (response) => response,
+      (error) => {
+        if (error?.response?.status === 401 && error.config?.headers?.token) {
+          localStorage.removeItem('token')
+          setToken('')
+          toast.error('Your session has expired. Please log in again.', { toastId: 'session-expired' })
+        }
+        return Promise.reject(error)
+      },
+    )
+    return () => axios.interceptors.response.eject(interceptor)
+  }, [])
 
   return (
     <div className="min-h-screen bg-gray-50">

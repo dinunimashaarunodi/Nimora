@@ -3,10 +3,13 @@
   "version": "1.0.0",
   "main": "server.js",
   "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node server.js",
     "server": "nodemon server.js",
-    "seed": "node seed.js"
+    "clear-products": "node scripts/clearProducts.js"
   },
   "author": "",
   "license": "ISC",

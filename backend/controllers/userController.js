@@ -1,83 +1,86 @@
-import validator from "validator"
+import crypto from "crypto"
 import bcrypt from "bcryptjs"
 import jwt from "jsonwebtoken"
 import userModel from "../models/userModel.js"
+import { ValidationError, handleError, requireString, requireEmail, requirePassword } from "../utils/validate.js"
 
 const createToken = (id) => {
     return jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: "7d" })
 }
 
+// Case-insensitive match, so accounts created before emails were lowercased
+// can still log in, and "A@x.com" can't register next to "a@x.com".
+const CASE_INSENSITIVE = { locale: "en", strength: 2 }
+const findUserByEmail = (email) => userModel.findOne({ email }).collation(CASE_INSENSITIVE)
+
+// Compares two strings in constant time (no early exit on first difference).
+const safeEqual = (a, b) => {
+    const hashA = crypto.createHash("sha256").update(String(a)).digest()
+    const hashB = crypto.createHash("sha256").update(String(b)).digest()
+    return crypto.timingSafeEqual(hashA, hashB)
+}
+
 // POST /api/user/register
 const registerUser = async (req, res) => {
     try {
-        const { name, email, password } = req.body
+        const body = req.body || {}
+        const name = requireString(body.name, "Name", { max: 100 })
+        const email = requireEmail(body.email)
+        const password = requirePassword(body.password, { min: 8 })
 
-        const exists = await userModel.findOne({ email })
-        if (exists) {
-            return res.status(409).json({ success: false, message: "User already exists" })
+        if (await findUserByEmail(email)) {
+            throw new ValidationError("User already exists", 409)
         }
 
-        if (!validator.isEmail(email)) {
-            return res.status(400).json({ success: false, message: "Please enter a valid email" })
-        }
-        if (password.length < 8) {
-            return res.status(400).json({ success: false, message: "Please enter a strong password (min 8 characters)" })
-        }
+        const hashedPassword = await bcrypt.hash(password, 10)
+        const user = await userModel.create({ name, email, password: hashedPassword })
 
-        const salt = await bcrypt.genSalt(10)
-        const hashedPassword = await bcrypt.hash(password, salt)
-
-        const newUser = new userModel({ name, email, password: hashedPassword })
-        const user = await newUser.save()
-
-        const token = createToken(user._id)
-        res.json({ success: true, token })
+        res.json({ success: true, token: createToken(user._id) })
 
     } catch (error) {
-        console.log(error)
-        res.status(500).json({ success: false, message: "Something went wrong" })
+        if (error?.code === 11000) {
+            return res.status(409).json({ success: false, message: "User already exists" })
+        }
+        handleError(res, error)
     }
 }
 
 // POST /api/user/login
 const loginUser = async (req, res) => {
     try {
-        const { email, password } = req.body
+        const body = req.body || {}
+        const email = requireEmail(body.email)
+        const password = requirePassword(body.password)
 
-        const user = await userModel.findOne({ email })
-        if (!user) {
-            return res.status(401).json({ success: false, message: "Invalid credentials" })
+        const user = await findUserByEmail(email)
+        if (!user || !(await bcrypt.compare(password, user.password))) {
+            throw new ValidationError("Invalid credentials", 401)
         }
 
-        const isMatch = await bcrypt.compare(password, user.password)
-        if (!isMatch) {
-            return res.status(401).json({ success: false, message: "Invalid credentials" })
-        }
-
-        const token = createToken(user._id)
-        res.json({ success: true, token })
+        res.json({ success: true, token: createToken(user._id) })
 
     } catch (error) {
-        console.log(error)
-        res.status(500).json({ success: false, message: "Something went wrong" })
+        handleError(res, error)
     }
 }
 
 // POST /api/user/admin
 const adminLogin = async (req, res) => {
     try {
-        const { email, password } = req.body
+        const { email, password } = req.body || {}
 
-        if (email !== process.env.ADMIN_EMAIL || password !== process.env.ADMIN_PASSWORD) {
-            return res.status(401).json({ success: false, message: "Invalid credentials" })
+        // Check both, always, so the response time doesn't reveal which one was wrong
+        const emailOk = typeof email === "string" && safeEqual(email.trim().toLowerCase(), process.env.ADMIN_EMAIL.trim().toLowerCase())
+        const passwordOk = typeof password === "string" && safeEqual(password, process.env.ADMIN_PASSWORD)
+        if (!emailOk || !passwordOk) {
+            throw new ValidationError("Invalid credentials", 401)
         }
 
         const token = jwt.sign({ role: "admin" }, process.env.JWT_SECRET, { expiresIn: "1d" })
         res.json({ success: true, token })
 
     } catch (error) {
-        console.log(error)
-        res.status(500).json({ success: false, message: "Something went wrong" })
+        handleError(res, error)
     }
 }
 

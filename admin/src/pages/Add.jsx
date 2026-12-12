@@ -183,7 +183,7 @@ const Add = ({ token }) => {
 
         <div className="flex flex-col gap-1">
           <label className="text-sm font-medium text-gray-600" htmlFor="price">
-            Price ($)
+            Price (Rs.)
           </label>
           <input
             id="price"
