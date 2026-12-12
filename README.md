@@ -65,7 +65,11 @@ Run locally: `node -e "console.log(require('crypto').randomBytes(48).toString('h
 
 ## Deployment
 
-### Backend → AWS EC2
+### Backend → Render (current)
+
+The backend is deployed on Render using the Blueprint in [`render.yaml`](render.yaml). It has automatic HTTPS and redeploys on every push to `main`. Follow the step-by-step guide: **[docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md)**.
+
+### Backend → AWS EC2 (previous setup, kept for reference)
 1. Launch a free-tier-eligible EC2 instance (Ubuntu 22.04, t2.micro/t3.micro). Allocate an Elastic IP and associate it with the instance so the address stays fixed across restarts.
 2. Security group: allow inbound SSH (22, restricted to your IP), HTTP (80), and HTTPS (443).
 3. SSH in, install Node.js and git, then:

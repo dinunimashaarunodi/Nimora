@@ -1,0 +1,138 @@
+# Deploying the backend on Render (no AWS needed)
+
+The backend API moves from AWS EC2 to **Render**. The store and admin stay on **Vercel**. The database stays on **MongoDB Atlas** and images stay on **Cloudinary**.
+
+```
+Customers ──► Store (Vercel) ──┐
+                               ├──► Backend API (Render) ──► MongoDB Atlas
+Owner ─────► Admin (Vercel) ───┘                        └──► Cloudinary
+```
+
+**Why Render:** it deploys straight from GitHub, gives HTTPS automatically (this fixes S11), and has a free plan.
+
+**Free plan limits — read this:**
+- **It sleeps.** If nobody visits for 15 minutes, the API goes to sleep. The next visitor waits about **1 minute** while it wakes up. After that it's fast again.
+- **750 free hours a month**, enough for one service running all month.
+- **No server terminal on the free plan.** Admin scripts like `clear-products` run from your own computer instead (step 7).
+- **For a real shop**, move to a paid Render plan once you have regular customers. Paid plans never sleep; check Render's pricing page for the cost. You change plans in the dashboard, with no code changes.
+
+You need logins for: **GitHub**, **MongoDB Atlas**, **Cloudinary** and **Vercel**. You do **not** need AWS.
+
+---
+
+## Step 1 — Put the latest code on GitHub
+
+Render and Vercel deploy from the `main` branch on GitHub. The newest work is on the `Nimasha` branch, so it must be merged into `main` and pushed. (Claude can do this when you say so.)
+
+## Step 2 — MongoDB Atlas: allow Render to connect
+
+Render's free plan has no fixed IP address, so Atlas must accept connections from any IP. The database is still protected by its username and password.
+
+1. Atlas → your project → **Network Access** → **Add IP Address** → **Allow access from anywhere** (`0.0.0.0/0`) → Confirm.
+2. **Database Access** → **Add New Database User**:
+   - Username: `nimora-render`
+   - Password: click **Autogenerate Secure Password**, then **copy it somewhere safe**
+   - Role: **Read and write to any database**
+   - Click **Add User**.
+3. **Database** → **Connect** → **Drivers** → copy the connection string. It looks like:
+   `mongodb+srv://nimora-render:<db_password>@cluster0.xxxxx.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`
+4. Make it your **MONGODB_URI**:
+   - Replace `<db_password>` with the password from 2.
+   - **Delete everything after `.mongodb.net`**, including the `/` and the `?…` part. The app adds the database name itself.
+   - Result: `mongodb+srv://nimora-render:YourPassword@cluster0.xxxxx.mongodb.net`
+
+## Step 3 — Cloudinary keys
+
+Cloudinary → **Dashboard**: copy the **Cloud name**, **API Key** and **API Secret**.
+
+## Step 4 — Create the backend on Render
+
+1. Go to **render.com** → **Sign up with GitHub**. Allow Render to see the `Nimora` repository.
+2. **New** → **Blueprint** → select the `Nimora` repo. Render finds `render.yaml` and shows a service called **nimora-backend**.
+3. Fill in the values it asks for:
+
+   | Name | Value |
+   |---|---|
+   | `MONGODB_URI` | From step 2.4 |
+   | `ADMIN_EMAIL` | The email you'll use to log in to the admin dashboard |
+   | `ADMIN_PASSWORD` | A **new, strong** password, at least 12 characters, not used anywhere else |
+   | `CLOUDINARY_NAME` | Cloud name |
+   | `CLOUDINARY_API_KEY` | API Key |
+   | `CLOUDINARY_SECRET_KEY` | API Secret |
+   | `ALLOWED_ORIGINS` | Your two Vercel website addresses, comma-separated, **no `/` at the end**. Example: `https://nimora.vercel.app,https://nimora-admin.vercel.app` |
+
+   `JWT_SECRET`, `TRUST_PROXY` and `NODE_VERSION` are filled in automatically.
+4. Click **Apply**. Wait until the service shows **Live** (a few minutes).
+5. Copy the service address at the top, e.g. `https://nimora-backend.onrender.com`. Open it in a browser: it should say **API Working**.
+
+> Because `JWT_SECRET` is new, everyone (customers and admin) is logged out once and needs to log in again. That's expected.
+
+## Step 5 — Point the store and admin at the new backend
+
+Do this in **both** Vercel projects (store and admin):
+
+1. **Settings** → **Git**: check the **Production Branch** is `main`.
+2. **Settings** → **Environment Variables** → `VITE_BACKEND_URL` → set it to the Render address from step 4.5, **no `/` at the end** → Save.
+3. **Deployments** → newest deployment → **⋯** → **Redeploy**. This is required: the address is built into the site when it is deployed.
+
+## Step 6 — Check the visitor-IP setting (2 minutes)
+
+This makes sure login rate limits count each visitor separately (security item S2).
+
+1. Render → nimora-backend → **Environment** → **Add Environment Variable**: `SHOW_CLIENT_IP` = `true` → Save. Render redeploys.
+2. Open `https://<your-render-address>/api/client-ip`.
+3. In another tab, search Google for **what is my ip**.
+4. If the `"ip"` on the first page **matches** your IP: done. **Delete `SHOW_CLIENT_IP`** in Render.
+5. If it **doesn't match**: copy what the page shows and send it to Claude. `TRUST_PROXY` needs a different value. (Google may show a long IPv6 address while the page shows IPv4, or the other way round; if unsure, send both.)
+
+## Step 7 — Remove the old products (from your computer)
+
+The free plan has no server terminal, so run the cleanup from this computer:
+
+1. Open `backend/.env` (it's empty now) and add:
+   ```
+   MONGODB_URI=<same value as in Render>
+   CLOUDINARY_NAME=<...>
+   CLOUDINARY_API_KEY=<...>
+   CLOUDINARY_SECRET_KEY=<...>
+   ```
+   `.env` is never committed to git, so these stay on your computer.
+2. In a terminal:
+   ```
+   cd backend
+   npm install
+   npm run clear-products            # shows what will be deleted; nothing is deleted yet
+   npm run clear-products -- --yes   # really deletes
+   ```
+
+## Step 8 — Test the live shop
+
+1. Log in to the admin dashboard → add one product with a rupee price.
+2. On the store: sign up → add the product to the cart → the cart shows Rs. 350 delivery → place the order.
+3. Admin → Orders: the order is there with the right total → change its status.
+4. Store → My Orders: the new status shows.
+
+## Step 9 — Cut off the old AWS backend (important)
+
+The old EC2 server may still be running **the old code, with the price bug** (S1), and it uses the **same database**. Until AWS access is back, cut it off from Atlas:
+
+- Atlas → **Database Access** → find the **old** database user (any user that is *not* `nimora-render`) → **Delete** (or **Edit → change password**).
+
+Do this **after** step 8 works. The old server can then no longer read or change your data.
+
+When you get back into AWS:
+- **Terminate** the EC2 instance.
+- **Release the Elastic IP.** AWS charges for an Elastic IP that is kept but not used.
+- Check **Billing** for anything else still running.
+
+---
+
+## Getting back into AWS (for later)
+
+- **Forgot password:** on the AWS sign-in page, choose **Root user**, enter the account email, and use **Forgot password?**
+- **Lost MFA device / phone:** on the MFA step, choose **Troubleshoot MFA** (or "Sign in using alternative factors"). AWS verifies you by email and phone.
+- **Still stuck:** AWS has an account-and-billing support form that works without signing in. Search "AWS account support contact form".
+
+## Updating the backend later
+
+Every push to `main` on GitHub redeploys the backend on Render automatically, and Vercel redeploys the store and admin. Nothing to do on a server.

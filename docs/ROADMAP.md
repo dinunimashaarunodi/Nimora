@@ -24,12 +24,18 @@ IDs like `S1` and `B2` point to findings in [SECURITY_AUDIT.md](SECURITY_AUDIT.m
 - [x] Set the delivery fee to Rs. 350 (`backend/config/shop.js` and `frontend/src/context/ShopContext.jsx`)
 - [x] **B7** Replace "Forever" branding, fake address and Lorem Ipsum with real Nimora content
 - [x] Remove the starter catalog from the code (seed script, sample images) and add the `clear-products` script
-- [ ] **Run `npm run clear-products -- --yes` on the EC2 server** to delete the old products — *after deploying this version*
-- [ ] Add the new products with rupee prices through the admin dashboard — *owner*
 - [x] Newsletter box: removed the "20% off" offer; it now says "Subscribe to our newsletter"
-- [ ] **S11** Make HTTPS mandatory on the EC2 backend (Certbot) — *server task; README already updated*
-- [ ] Manually test Phase 1 against a real database: sign up → add to cart → checkout → order appears in admin → change its status
-- [ ] Deploy: backend to EC2 (`git pull`, `npm install`, add `TRUST_PROXY=1` to `.env`, `pm2 restart nimora-backend`), then frontend and admin to Vercel straight after
+- [x] Prepare a Render deployment for the backend instead of AWS (`render.yaml`, [DEPLOY_RENDER.md](DEPLOY_RENDER.md))
+
+### Go live (follow [DEPLOY_RENDER.md](DEPLOY_RENDER.md))
+- [ ] Merge `Nimasha` into `main` and push to GitHub — *waiting for owner's OK*
+- [ ] Guide steps 2–5: Atlas access, create the Render service, point both Vercel projects at it — *owner*
+- [ ] Guide step 6: check the IP setting with `/api/client-ip`, then remove `SHOW_CLIENT_IP` — *owner*
+- [ ] **S11** HTTPS for the backend — *automatic once it runs on Render*
+- [ ] Guide step 7: remove the old products with `npm run clear-products -- --yes`, from your own computer
+- [ ] Guide step 8: test the live shop (add product → sign up → cart → checkout → admin status change)
+- [ ] Add the new products with rupee prices through the admin dashboard — *owner*
+- [ ] **S15** Guide step 9: cut off the old EC2 backend by deleting the old Atlas database user. When AWS access is back: terminate EC2, release the Elastic IP, check billing.
 
 ## Phase 2 — Before public launch
 
@@ -45,7 +51,8 @@ IDs like `S1` and `B2` point to findings in [SECURITY_AUDIT.md](SECURITY_AUDIT.m
 - [x] Delete Cloudinary images when a product is removed (**S8**) — *done early, 2026-12-12*
 - [ ] "Delivery" and "Privacy policy" footer links, once those pages exist
 - [ ] A "New collection coming soon" message while the store has no products
-- [ ] MongoDB Atlas: IP allowlist instead of `0.0.0.0/0`; enable backups (**S12**)
+- [ ] Move the backend to a paid Render plan so it doesn't sleep, once the shop has regular customers
+- [ ] MongoDB Atlas: enable backups. An IP allowlist instead of `0.0.0.0/0` needs a host with fixed outbound IPs, i.e. a paid plan (**S12**)
 - [ ] Clean up dependencies; `npm audit` in all three apps (**S13**)
 - [ ] Make the newsletter and contact form work, or remove them
 - [ ] Get delivery fee and currency from the server instead of hard-coding them on the frontend
@@ -82,3 +89,4 @@ _None right now._
 | 2026-12-12 | Delivery fee: **Rs. 350** flat per order. |
 | 2026-12-12 | No newsletter discount: the "20% off" offer was removed. |
 | 2026-12-12 | "24/7 customer support" is accurate and stays. |
+| 2026-12-12 | Owner can't sign in to AWS: the backend moves to **Render** (free plan to start). Store and admin stay on Vercel. |

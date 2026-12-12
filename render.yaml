@@ -1,0 +1,39 @@
+# Render Blueprint for the Nimora backend API.
+# In Render: New > Blueprint > pick this GitHub repo. Render reads this file,
+# creates the web service, and asks for every value marked "sync: false".
+# Step-by-step guide: docs/DEPLOY_RENDER.md
+services:
+  - type: web
+    name: nimora-backend
+    runtime: node
+    plan: free
+    rootDir: backend
+    branch: main
+    autoDeploy: true
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Render's proxy sits in front of the app (see docs/DEPLOY_RENDER.md, step 6)
+      - key: TRUST_PROXY
+        value: "1"
+      # Render creates a long random secret automatically
+      - key: JWT_SECRET
+        generateValue: true
+      # Values below are typed in when the Blueprint is created
+      - key: MONGODB_URI
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: CLOUDINARY_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_SECRET_KEY
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false

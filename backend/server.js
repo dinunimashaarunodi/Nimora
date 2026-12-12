@@ -79,6 +79,14 @@ app.get("/", (req, res) => {
     res.send("API Working")
 })
 
+// One-time check that TRUST_PROXY is right for the host (docs/DEPLOY_RENDER.md,
+// step 6). Only exists while SHOW_CLIENT_IP=true; remove that variable after.
+if (process.env.SHOW_CLIENT_IP === "true") {
+    app.get("/api/client-ip", (req, res) => {
+        res.json({ ip: req.ip, ips: req.ips, forwardedFor: req.headers["x-forwarded-for"] || null })
+    })
+}
+
 app.use("/api/user", userRouter)
 app.use("/api/product", productRouter)
 app.use("/api/cart", cartRouter)
