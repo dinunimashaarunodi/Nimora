@@ -8,6 +8,7 @@ import Product from './pages/Product'
 import Login from './pages/Login'
 import PlaceOrder from './pages/PlaceOrder'
 import Orders from './pages/Orders'
+import OrderDetail from './pages/OrderDetail'
 import Navbar from './components/Navbar'
 import Cart from './pages/Cart'
 import Footer from './components/Footer'
@@ -30,6 +31,7 @@ const App = () => {
         <Route path='/login' element={<Login/>}/>
         <Route path='/place-order' element={<PlaceOrder/>}/>
         <Route path='/orders' element={<Orders/>}/>
+        <Route path='/orders/:orderId' element={<OrderDetail/>}/>
         
 
       </Routes>

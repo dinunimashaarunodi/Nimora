@@ -40,7 +40,7 @@ IDs like `S1` and `B2` point to findings in [SECURITY_AUDIT.md](SECURITY_AUDIT.m
 - [x] Admin (`nimora-vud8`): `VITE_BACKEND_URL=https://nimora-5c23.onrender.com`, redeployed (checked; admin login endpoint answers)
 - [x] **S11** HTTPS for the backend: on Render, HTTPS with HSTS (checked)
 - [x] "Add to cart" feedback: message with View cart link, green confirmation on the button, clear size selection, bigger cart counter (see CHANGELOG)
-- [ ] **Commit and push** the pending work: `render.yaml` region (`a9fcc27`), `ALLOWED_ORIGINS` trailing-slash fix, add-to-cart feedback, docs
+- [ ] **Commit and push** the pending work: `render.yaml` region (`a9fcc27`), `ALLOWED_ORIGINS` trailing-slash fix, add-to-cart feedback, Phase 2 (below), docs
 - [ ] Guide step 6: check the IP setting with `/api/client-ip`, then remove `SHOW_CLIENT_IP` — *owner*
 - [x] ~~Guide step 7: remove the old products~~ — not needed: the new database starts empty
 - [ ] Guide step 8: test the live shop (add product → sign up → cart → checkout → admin status change)
@@ -49,27 +49,27 @@ IDs like `S1` and `B2` point to findings in [SECURITY_AUDIT.md](SECURITY_AUDIT.m
 
 ## Phase 2 — Before public launch
 
-- [ ] Stock per size; stock reduced when an order is placed; "out of stock" shown in the store
-- [ ] Admin: edit existing products
-- [ ] Admin: pagination and search for orders and products
+- [x] Stock per size; stock reduced when an order is placed; "out of stock" shown in the store
+- [x] Admin: edit existing products
+- [x] Admin: search for orders and products; order status filter. *Pagination later, when there are hundreds of orders.*
 - [ ] Password reset by email
 - [ ] Email verification at sign-up (**S9**)
 - [ ] Order confirmation and shipping-update emails
-- [ ] Order detail page for customers; customer cancellation while the status is still "Order Placed"
+- [x] Order detail page for customers; customer cancellation while the status is still "Order Placed"
 - [ ] Legal pages: Privacy Policy, Terms, Return/Refund Policy, Shipping Policy
-- [ ] Merge the guest cart into the saved cart on login (**B3**)
+- [x] Merge the guest cart into the saved cart on login (**B3**)
 - [x] Delete Cloudinary images when a product is removed (**S8**) — *done early, 2026-12-12*
 - [ ] "Delivery" and "Privacy policy" footer links, once those pages exist
-- [ ] A "New collection coming soon" message while the store has no products
+- [x] A "New collection coming soon" message while the store has no products
 - [ ] Move the backend to a paid Render plan so it doesn't sleep, once the shop has regular customers
 - [ ] MongoDB Atlas: enable backups. An IP allowlist instead of `0.0.0.0/0` needs a host with fixed outbound IPs, i.e. a paid plan (**S12**)
-- [ ] Clean up dependencies; `npm audit` in all three apps (**S13**)
+- [x] Clean up dependencies; `npm audit` in all three apps (**S13**). Mongoose upgraded 8 → 9.
 - [ ] Make the newsletter and contact form work, or remove them
-- [ ] Get delivery fee and currency from the server instead of hard-coding them on the frontend
+- [x] Get the delivery fee and per-item limit from the server (`/api/config`). Currency stays `Rs.` in the frontend.
 
 ## Phase 3 — Growth
 
-- [ ] Online payments with PayHere (LKR), confirmed with its server-to-server notification; refunds. Remove the unused `stripe` and `razorpay` packages.
+- [ ] Online payments with PayHere (LKR), confirmed with its server-to-server notification; refunds. (The unused `stripe` and `razorpay` packages were removed in Phase 2.)
 - [ ] Admin accounts stored in the database, with roles, 2FA and an audit log (**S4**)
 - [ ] httpOnly cookie sessions, refresh tokens, token revocation, CSP headers (**S5**)
 - [ ] Server-side search, filtering and pagination for the catalog
@@ -85,7 +85,9 @@ IDs like `S1` and `B2` point to findings in [SECURITY_AUDIT.md](SECURITY_AUDIT.m
 
 ## Open questions for the owner
 
-_None right now._
+1. **Emails** (password reset, sign-up verification, order confirmation): which email service? A free option is **Resend** or **Brevo** (about 100–300 emails a day free). It needs a sending address; a domain of your own (e.g. `nimora.lk`) works best.
+2. **Legal pages:** how long does delivery take, and which areas do you deliver to? For returns within 7 days: who pays return delivery, and is it a refund or an exchange only?
+3. **Newsletter box and contact form:** make them save emails/messages, or remove them for now?
 
 ## Decisions made
 

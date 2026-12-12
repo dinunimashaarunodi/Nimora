@@ -2,9 +2,7 @@ import React, { useContext } from 'react'
 import { ShopContext } from '../context/ShopContext'
 import Title from './Title';
 
-// 1250 -> "1,250.00"
-const formatMoney = (value) =>
-    value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+import { formatMoney } from '../utils/format';
 
 const CartTotal = () => {
 

@@ -66,7 +66,7 @@ No endpoint checked the type or shape of incoming data. Effects:
 | S11 | HTTPS was "recommended" in the README; it's required | ✅ backend on Render with HTTPS + HSTS (2026-12-12) |
 | S12 | Atlas open to `0.0.0.0/0`; the free M0 cluster has no backups | ⬜ `0.0.0.0/0` accepted for now (Render's free plan has no fixed IP); use a strong, Render-only DB user; backups still open |
 | S15 | The old EC2 backend (`18.140.156.60`) **is still running pre-fix code** (S1 price bug) against the same database; confirmed 2026-12-12 | ⬜ delete the old Atlas DB user after the Render move; terminate EC2 when AWS access is back |
-| S13 | Unused `stripe`, `razorpay` and `nodemon` in production dependencies; `npm audit` not run | ⬜ |
+| S13 | Unused `stripe`, `razorpay` and `nodemon` in production dependencies; `npm audit` not run | ✅ removed / moved to dev; Mongoose 8 → 9 for the MongoDB driver fixes; 0 production vulnerabilities in all three apps (2026-12-12) |
 | S14 | Admin could save any text as an order status | ✅ fixed list of statuses |
 
 ## Correctness bugs found during the audit
@@ -75,7 +75,7 @@ No endpoint checked the type or shape of incoming data. Effects:
 |---|---|---|
 | B1 | Cart page crashes if a product in the cart was deleted (`productData.image` is undefined) | ✅ |
 | B2 | "Related products" links go to `/product/undefined` (`item.id` instead of `item._id`) | ✅ |
-| B3 | A guest's cart is lost on refresh; logging in replaces it instead of merging | ⬜ |
+| B3 | A guest's cart is lost on refresh; logging in replaces it instead of merging | ✅ guest cart kept in the browser and merged on login |
 | B4 | Admin dashboard stays "logged in" with an expired token | ✅ |
 | B5 | Product page shows hard-coded fake ratings ("4 stars (122)") | ✅ removed |
 | B6 | Product page "Description" tab shows tutorial filler text, not the product description | ✅ |

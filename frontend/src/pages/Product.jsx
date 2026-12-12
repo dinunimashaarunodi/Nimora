@@ -1,12 +1,16 @@
 import React, { useContext, useEffect, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { ShopContext } from '../context/ShopContext';
+import { stockFor, isSoldOut } from '../utils/stock';
 import RelatedProducts from '../components/RelatedProducts';
+
+// Show "Only N left" at or below this number
+const LOW_STOCK = 5;
 
 const Product = () => {
 
   const {productId} =useParams();
-  const {products,currency,addToCart}=useContext(ShopContext);
+  const {products,productsLoaded,currency,addToCart}=useContext(ShopContext);
   const [productData,setProductData] =useState(false);
   const [image,setImage]=useState('');
   const [size,setSize]=useState('');
@@ -37,23 +41,33 @@ const Product = () => {
   },[productId]);
 
   const fetchProductData = async ()=>{
-    products.map((item)=>{
-      if (item._id===productId){
-        setProductData(item)
-        setImage(item.image[0])
-        return null;
-
-      }
-
-    })
+    const item = products.find((product)=>product._id===productId);
+    setProductData(item || false);
+    // Keep the chosen picture when the same product's data refreshes
+    if (item && !item.image.includes(image)) setImage(item.image[0]);
   }
 
   useEffect(()=>{
     fetchProductData();
   },[productId,products])
 
+  const soldOut = isSoldOut(productData);
+  const selectedStock = size ? stockFor(productData,size) : Infinity;
 
-  return productData? (
+  if (!productData) {
+    return (
+      <div className='border-t-2 py-24 text-center text-gray-500'>
+        {!productsLoaded
+          ? <p>Loading product…</p>
+          : <>
+              <p className='text-lg text-gray-700'>This product is no longer available.</p>
+              <Link to='/collection' className='inline-block mt-4 underline'>Browse the collection</Link>
+            </>}
+      </div>
+    );
+  }
+
+  return (
     <div className='border-t-2 pt-10 transition-opacity ease-in duration-500 opacity-100'>
       {/*----------prduct data*/}
       <div className='flex gap-12 sm:gap-12 flex-col sm:flex-row'>
@@ -81,28 +95,39 @@ const Product = () => {
           <div className="flex flex-col gap-4 my-8">
             <p>Select Size{size && <span className='text-gray-500'>: {size}</span>}</p>
             <div className='flex flex-wrap gap-2'>
-              {productData.sizes.map((item)=>(
-                <button
-                  type='button'
-                  key={item}
-                  onClick={()=>{ setSize(item); setSizeError(false); }}
-                  aria-pressed={item===size}
-                  className={`border py-2 px-4 min-w-12 transition-colors ${item===size
-                    ? 'bg-black text-white border-black'
-                    : 'bg-gray-100 border-gray-200 hover:border-gray-500'}`}
-                >
-                  {item}
-                </button>
-              ))}
+              {productData.sizes.map((item)=>{
+                const outOfStock = stockFor(productData,item)===0;
+                return (
+                  <button
+                    type='button'
+                    key={item}
+                    disabled={outOfStock}
+                    title={outOfStock ? 'Out of stock' : undefined}
+                    onClick={()=>{ setSize(item); setSizeError(false); }}
+                    aria-pressed={item===size}
+                    className={`border py-2 px-4 min-w-12 transition-colors ${outOfStock
+                      ? 'bg-gray-50 border-gray-200 text-gray-300 line-through cursor-not-allowed'
+                      : item===size
+                        ? 'bg-black text-white border-black'
+                        : 'bg-gray-100 border-gray-200 hover:border-gray-500'}`}
+                  >
+                    {item}
+                  </button>
+                );
+              })}
             </div>
             {sizeError && <p className='text-sm text-red-600'>Please select a size</p>}
+            {size && selectedStock <= LOW_STOCK && <p className='text-sm text-orange-600'>Only {selectedStock} left in size {size}</p>}
           </div>
           <button
             type='button'
             onClick={handleAddToCart}
-            className={`w-full sm:w-auto px-8 py-3 text-sm text-white transition-colors ${justAdded ? 'bg-green-700' : 'bg-black hover:bg-gray-800 active:bg-gray-700'}`}
+            disabled={soldOut}
+            className={`w-full sm:w-auto px-8 py-3 text-sm text-white transition-colors ${soldOut
+              ? 'bg-gray-400 cursor-not-allowed'
+              : justAdded ? 'bg-green-700' : 'bg-black hover:bg-gray-800 active:bg-gray-700'}`}
           >
-            {justAdded ? '✓ ADDED TO CART' : 'ADD TO CART'}
+            {soldOut ? 'SOLD OUT' : justAdded ? '✓ ADDED TO CART' : 'ADD TO CART'}
           </button>
           <hr className='mt-8 sm:w-4/5'/>
           <div  className='text-sm text-gray-500 mt-5 flex flex-col gap-1'>
@@ -126,7 +151,7 @@ const Product = () => {
       <RelatedProducts productId={productData._id} category={productData.category} subCategory={productData.subCategory}/>
 
     </div>
-  ):<div className='opacity-0'></div>
+  )
 }
 
 export default Product

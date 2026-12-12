@@ -3,6 +3,7 @@ import { ShopContext } from '../context/ShopContext'
 import { assets } from '../assets/assets';
 import Title from '../components/Title';
 import ProductItem from '../components/ProductItem';
+import CatalogStatus from '../components/CatalogStatus';
 
 const Collection = () => {
 
@@ -131,6 +132,12 @@ const Collection = () => {
           <option value="high-low">Sort by:High to Low</option>
         </select>
       </div>
+      <CatalogStatus
+        count={filterProducts.length}
+        emptyText={products.length === 0
+          ? 'Our new collection is coming soon. Please check back shortly!'
+          : 'No products match your filters.'}
+      />
       {/*map products */}
       <div className='grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 gap-y-6'>
         {

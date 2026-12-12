@@ -5,6 +5,64 @@ IDs (`S1`, `B2`, …) refer to [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
 
 ---
 
+## 2026-12-12 — Phase 2: stock, editing products, order pages
+
+**Stock per size**
+- **Stock count for each size.** Each product can now store how many are left in each size (e.g. S 4, M 0, L 12). The admin "Add" and "Edit" forms have a stock box for every size chosen.
+- **Stock is reserved when an order is placed.** The server reserves it in one database step per item, so two customers can't buy the last piece at the same time. If any item in an order is short, nothing is taken and the customer sees which item and how many are left.
+- **Cancelling an order returns its stock.** Each order item records whether stock was taken, so stock is never returned twice.
+- **Products added before this change, with no stock entered, still sell without limits.** The admin list marks them "Not set: edit to add stock".
+- **Store:** sold-out sizes are greyed out and crossed through, and "Only 3 left" shows when 5 or fewer remain. Product cards get a **SOLD OUT** badge, and the add button changes to SOLD OUT when every size is gone. The cart and checkout check stock too, and adding to the cart is refused when there isn't enough.
+
+**Admin**
+- **Edit products** (`/edit/:id`, new **Edit** button in the list). You can change any field, replace any of the 4 images and update stock. Replaced images are deleted from Cloudinary, unless an old order still shows them. Backend: `POST /api/product/update`.
+- **Product list:**
+  - search box
+  - stock per size, coloured red at 0 and orange at 5 or fewer, plus a "Sold out" badge
+  - a confirmation before deleting; one click no longer deletes
+- **Orders page:**
+  - status filter with counts
+  - search by name, phone, order number, city or product
+  - the short order number the customer also sees (e.g. `#1A2B3C4D`)
+  - a coloured status label, and a tap-to-call phone number
+  - totals formatted as `Rs. 1,250.00`
+- **Cancelling an order in the admin** asks for confirmation, because it returns the stock and can't be undone. A cancelled order can't be changed afterwards; it shows "Cancelled by customer/admin" and when.
+
+**Customers**
+- **Order detail page** (`/orders/:orderId`):
+  - progress steps
+  - items, total and delivery address
+  - the shop's phone number for changes
+- After checkout, customers go straight to their new order's page. "My Orders" is now a list of cards that open the detail page.
+- **Customers can cancel** while the status is still "Order Placed". After that, the page tells them to call the shop. Backend: `POST /api/order/detail` and `POST /api/order/cancel`.
+- **Guest cart is kept (B3).** Items added before logging in are saved in the browser and merged into the account cart on login. Quantities are capped at 20 per item and by stock, and invalid items are dropped. Backend: `POST /api/cart/merge`.
+- **Empty and error states:**
+  - "New collection coming soon" when there are no products
+  - a "Try again" button if the products can't load
+  - a loading message while they load
+  - "This product is no longer available" for deleted products
+- **Delivery fee comes from the server.** New `GET /api/config` returns the delivery fee and the 20-per-item limit, so the store no longer relies on its own copy.
+
+**Tests:** new integration tests against a real MongoDB (in-memory). They cover:
+- stock reserve and release
+- two buyers racing for the last item
+- rollback when one line fails
+- customer and admin cancellation, cancelling twice, and changing a cancelled order
+- product edit with image replacement
+- guest-cart merge
+
+The earlier Phase 1 and image tests still pass. The store and admin build with no lint warnings. *Not yet pushed.*
+
+**Dependencies and security (S13):**
+- Removed the unused `stripe` and `razorpay` packages and the unused payment logos; `nodemon` is now a development-only tool.
+- **Upgraded Mongoose 8 → 9** (MongoDB driver 6.20 → 7.9). The old driver had a *high* advisory: under timeouts, one request could receive another user's database reply. It also had a *critical* one: the `mongodb+srv` lookup could be redirected outside the expected domain. Mongoose 8 has no fixed release. Node 20.19 or newer is now required (Render uses 22).
+- `npm audit fix` in all three apps. **0 vulnerabilities in what runs live** (backend production packages, store, admin). Two moderate warnings remain in `nodemon`, which only runs on a developer's computer.
+- Re-checked after the upgrade: all tests pass, and the real server starts against a test database and answers `/`, `/api/config` and the product list. CORS still works, and a `{"$gt": ""}` login attempt is refused.
+
+**Deploy note:** the store calls the new backend routes (`/api/config`, `/api/cart/merge`, `/api/order/detail`, `/api/order/cancel`), so deploy the backend together with the store and admin. Render and Vercel both deploy from `main`, so one push does it.
+
+---
+
 ## 2026-12-12 — "Add to cart" feedback
 
 **Problem reported by the owner:** clicking "ADD TO CART" showed nothing on screen. The item was added, but the only sign was the tiny cart counter (8 px text). The selected size was shown only by a faint orange border.

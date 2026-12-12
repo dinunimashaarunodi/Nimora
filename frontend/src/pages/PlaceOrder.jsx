@@ -8,7 +8,8 @@ import { toast } from 'react-toastify'
 const PlaceOrder = () => {
 
   const [method, setMethod] = useState('cod');
-  const { navigate, backendUrl, token, cartItems, setCartItems, products } = useContext(ShopContext);
+  const { navigate, backendUrl, token, cartItems, setCartItems, products, handleExpiredLogin } = useContext(ShopContext);
+  const [placing, setPlacing] = useState(false);
 
   const [formData, setFormData] = useState({
     firstName: '', lastName: '', email: '', street: '',
@@ -29,7 +30,9 @@ const PlaceOrder = () => {
 
   const onSubmitHandler = async (event) => {
     event.preventDefault();
+    if (placing) return; // a second click while the first is still sending
 
+    setPlacing(true)
     try {
       // Send only what was chosen. The server looks up prices and
       // calculates the total itself.
@@ -58,14 +61,21 @@ const PlaceOrder = () => {
       if (response.data.success) {
         setCartItems({})
         toast.success('Order placed successfully')
-        navigate('/orders')
+        navigate(`/orders/${response.data.orderId}`)
       } else {
         toast.error(response.data.message)
       }
 
     } catch (error) {
       console.log(error)
+      if (error.response?.status === 401) {
+        handleExpiredLogin()
+        navigate('/login')
+        return
+      }
       toast.error(error.response?.data?.message || 'Something went wrong')
+    } finally {
+      setPlacing(false)
     }
   }
 
@@ -110,7 +120,9 @@ const PlaceOrder = () => {
 
             </div>
             <div className='w-full text-end mt-8'>
-              <button type='submit' className='bg-black text-white px-16 py-3 text-sm'>PLACE ORDER</button>
+              <button type='submit' disabled={placing} className='w-full sm:w-auto bg-black text-white px-16 py-3 text-sm disabled:bg-gray-500 disabled:cursor-wait'>
+                {placing ? 'PLACING ORDER…' : 'PLACE ORDER'}
+              </button>
             </div>
 
           </div>

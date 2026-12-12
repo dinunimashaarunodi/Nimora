@@ -13,6 +13,7 @@ import cartRouter from "./routes/cartRoute.js"
 import orderRouter from "./routes/orderRoute.js"
 import { ValidationError } from "./utils/validate.js"
 import { MAX_IMAGE_BYTES } from "./middleware/multer.js"
+import { DELIVERY_FEE, MAX_QUANTITY_PER_LINE } from "./config/shop.js"
 
 const requiredEnv = ["MONGODB_URI", "JWT_SECRET", "ADMIN_EMAIL", "ADMIN_PASSWORD", "CLOUDINARY_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_SECRET_KEY"]
 const missingEnv = requiredEnv.filter((key) => !process.env[key])
@@ -81,6 +82,17 @@ app.use("/api/user/admin", authLimiter)
 // API endpoints
 app.get("/", (req, res) => {
     res.send("API Working")
+})
+
+// Public shop settings, so the store shows the same fee and limits the
+// server charges and enforces.
+app.get("/api/config", (req, res) => {
+    res.json({
+        success: true,
+        currency: "LKR",
+        deliveryFee: DELIVERY_FEE,
+        maxQuantityPerLine: MAX_QUANTITY_PER_LINE
+    })
 })
 
 // One-time check that TRUST_PROXY is right for the host (docs/DEPLOY_RENDER.md,
