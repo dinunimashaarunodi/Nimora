@@ -42,7 +42,11 @@ await connectCloudinary()
 
 // Allowed origins for CORS (frontend + admin), comma-separated in env.
 // If none are set, refuse all cross-origin requests rather than allow all.
-const allowedOrigins = (process.env.ALLOWED_ORIGINS || "").split(",").map((o) => o.trim()).filter(Boolean)
+// A trailing "/" is removed, because browsers send the origin without one.
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((o) => o.trim().replace(/\/+$/, ""))
+    .filter(Boolean)
 if (allowedOrigins.length === 0) {
     console.warn("ALLOWED_ORIGINS is empty: the store and admin websites will not be able to call this API.")
 }

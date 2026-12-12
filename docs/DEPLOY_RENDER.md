@@ -18,18 +18,38 @@ Owner ─────► Admin (Vercel) ───┘                        └�
 
 You need logins for: **GitHub**, **MongoDB Atlas**, **Cloudinary** and **Vercel**. You do **not** need AWS.
 
+**Cost: Rs. 0 with this setup.**
+- **Render web service:** free. `render.yaml` sets `plan: free`; without that line, a Blueprint defaults to a paid plan.
+- **Card prompt:** Render's site says no card is needed. Some accounts are still asked for one as an identity check. Render's support says that check is a small temporary charge (about $1) that is reversed. Adding a card does **not** move you to a paid plan. Before clicking **Apply** in step 4, check that the service shows the **Free** plan.
+- **MongoDB Atlas M0, Cloudinary free plan, Vercel Hobby:** all free. Note: Vercel's free Hobby plan is meant for personal, non-commercial use. It's fine for building and testing; check Vercel's terms (or move to Vercel Pro) before taking real customer orders.
+
 ---
 
 ## Step 1 — Put the latest code on GitHub
 
 Render and Vercel deploy from the `main` branch on GitHub. The newest work is on the `Nimasha` branch, so it must be merged into `main` and pushed. (Claude can do this when you say so.)
 
-## Step 2 — MongoDB Atlas: allow Render to connect
+## Step 2 — MongoDB Atlas: create a new, empty database
+
+**Decision (2026-12-12): start with a new database.** The old one couldn't be found under a "Nimora" name. The old live sites could never reach the backend (HTTP was blocked), so it most likely holds no real customers or orders, only the starter products being replaced. A new database also means the old AWS server can't touch the shop's data, and there are no old products to clear.
+
+Atlas is the online service that stores the shop's data: products, customers, orders, carts. Sign in at **cloud.mongodb.com**.
+
+**2a. Create the project and the free database**
+1. Top-left project menu → **New Project** → name it `Nimora` → **Create Project**.
+2. **Create** a cluster:
+   - Plan: **M0 (Free)**
+   - Provider: **AWS**
+   - Region: **Mumbai (ap-south-1)**, the closest to Sri Lanka (this is what Nimora uses). Singapore (ap-southeast-1) also works. The Render backend runs in Singapore, Render's nearest region to both.
+   - Name: `nimora`
+   - Click **Create Deployment**.
+
+**2b. Allow Render to connect**
 
 Render's free plan has no fixed IP address, so Atlas must accept connections from any IP. The database is still protected by its username and password.
 
-1. Atlas → your project → **Network Access** → **Add IP Address** → **Allow access from anywhere** (`0.0.0.0/0`) → Confirm.
-2. **Database Access** → **Add New Database User**:
+1. **Network Access** → **Add IP Address** → **Allow access from anywhere** (`0.0.0.0/0`) → Confirm.
+2. **Database Access** → **Add New Database User** (Atlas may show this as a pop-up right after creating the cluster):
    - Username: `nimora-render`
    - Password: click **Autogenerate Secure Password**, then **copy it somewhere safe**
    - Role: **Read and write to any database**
@@ -40,6 +60,7 @@ Render's free plan has no fixed IP address, so Atlas must accept connections fro
    - Replace `<db_password>` with the password from 2.
    - **Delete everything after `.mongodb.net`**, including the `/` and the `?…` part. The app adds the database name itself.
    - Result: `mongodb+srv://nimora-render:YourPassword@cluster0.xxxxx.mongodb.net`
+
 
 ## Step 3 — Cloudinary keys
 
@@ -56,9 +77,9 @@ Cloudinary → **Dashboard**: copy the **Cloud name**, **API Key** and **API Sec
    | `MONGODB_URI` | From step 2.4 |
    | `ADMIN_EMAIL` | The email you'll use to log in to the admin dashboard |
    | `ADMIN_PASSWORD` | A **new, strong** password, at least 12 characters, not used anywhere else |
-   | `CLOUDINARY_NAME` | Cloud name |
-   | `CLOUDINARY_API_KEY` | API Key |
-   | `CLOUDINARY_SECRET_KEY` | API Secret |
+   | `CLOUDINARY_NAME` | ctkjlhis |
+   | `CLOUDINARY_API_KEY` | 455141765855911 |
+   | `CLOUDINARY_SECRET_KEY` | P8f7mRQu07DX0zVX6s7QkEizkEw |
    | `ALLOWED_ORIGINS` | Your two Vercel website addresses, comma-separated, **no `/` at the end**. Example: `https://nimora.vercel.app,https://nimora-admin.vercel.app` |
 
    `JWT_SECRET`, `TRUST_PROXY` and `NODE_VERSION` are filled in automatically.
@@ -66,6 +87,40 @@ Cloudinary → **Dashboard**: copy the **Cloud name**, **API Key** and **API Sec
 5. Copy the service address at the top, e.g. `https://nimora-backend.onrender.com`. Open it in a browser: it should say **API Working**.
 
 > Because `JWT_SECRET` is new, everyone (customers and admin) is logged out once and needs to log in again. That's expected.
+
+### Step 4 (other way) — If the Blueprint asks for card details
+
+The Blueprint may show **"Payment Information Required"** even though `render.yaml` uses the free plan. Creating the service by hand sometimes avoids this prompt:
+
+1. Click **Cancel** on the card window.
+2. **New** → **Web Service** → choose the `Nimora` repo.
+3. Fill in:
+
+   | Field | Value |
+   |---|---|
+   | Name | `nimora-backend` |
+   | Branch | `main` |
+   | Region | **Singapore** |
+   | Root Directory | `backend` |
+   | Runtime / Language | Node |
+   | Build Command | `npm ci` |
+   | Start Command | `npm start` |
+   | Instance Type | **Free** |
+
+4. **Environment Variables:** add each one from the step 4 table, plus these:
+
+   | Name | Value |
+   |---|---|
+   | `NODE_VERSION` | `22` |
+   | `TRUST_PROXY` | `1` |
+   | `JWT_SECRET` | A long random string. Make one on your computer with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`, copy the output, and keep it private. |
+
+5. **Advanced** → **Health Check Path**: `/`
+6. Click **Deploy Web Service**.
+
+If Render still asks for a card, you have two choices:
+- **Add the card.** Render places a temporary $1 hold to verify it, then reverses it. The service stays on the **Free** plan, and you're only charged if you choose a paid plan yourself. Set "Country or region" to **Sri Lanka**, and make sure your bank card is enabled for international online payments.
+- **Don't add a card.** Ask Claude to prepare a card-free alternative. This needs some changes to the backend.
 
 ## Step 5 — Point the store and admin at the new backend
 
@@ -86,6 +141,8 @@ This makes sure login rate limits count each visitor separately (security item S
 5. If it **doesn't match**: copy what the page shows and send it to Claude. `TRUST_PROXY` needs a different value. (Google may show a long IPv6 address while the page shows IPv4, or the other way round; if unsure, send both.)
 
 ## Step 7 — Remove the old products (from your computer)
+
+> **Skip this step** if you created a new database in step 2. It is already empty. Keep it for later, when you want to clear a catalog.
 
 The free plan has no server terminal, so run the cleanup from this computer:
 
@@ -114,11 +171,10 @@ The free plan has no server terminal, so run the cleanup from this computer:
 
 ## Step 9 — Cut off the old AWS backend (important)
 
-The old EC2 server may still be running **the old code, with the price bug** (S1), and it uses the **same database**. Until AWS access is back, cut it off from Atlas:
+The old EC2 server (`18.140.156.60`) is still running **the old code, with the price bug** (S1).
 
-- Atlas → **Database Access** → find the **old** database user (any user that is *not* `nimora-render`) → **Delete** (or **Edit → change password**).
-
-Do this **after** step 8 works. The old server can then no longer read or change your data.
+- **If you created a new database in step 2:** the old server only knows the *old* database, so it can't read or change the new shop's data. Nothing to do in Atlas. Just make sure the store and admin point at Render (step 5).
+- **If you reused the old database:** cut the old server off. Atlas → **Database Access** → find the **old** database user (any user that is *not* `nimora-render`) → **Delete** (or **Edit → change password**). Do this **after** step 8 works.
 
 When you get back into AWS:
 - **Terminate** the EC2 instance.

@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from 'react'
+import React, { useContext, useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom';
 import { ShopContext } from '../context/ShopContext';
 import RelatedProducts from '../components/RelatedProducts';
@@ -10,6 +10,31 @@ const Product = () => {
   const [productData,setProductData] =useState(false);
   const [image,setImage]=useState('');
   const [size,setSize]=useState('');
+  const [sizeError,setSizeError]=useState(false);
+  const [justAdded,setJustAdded]=useState(false);
+  const addedTimer=useRef(null);
+
+  const handleAddToCart = async ()=>{
+    if (!size) {
+      setSizeError(true);
+      return;
+    }
+    const added = await addToCart(productData._id,size);
+    if (added) {
+      // Briefly turn the button green so the click is clearly confirmed
+      setJustAdded(true);
+      clearTimeout(addedTimer.current);
+      addedTimer.current = setTimeout(()=>setJustAdded(false), 1500);
+    }
+  }
+
+  useEffect(()=>()=>clearTimeout(addedTimer.current),[]);
+
+  // Moving to another product: clear the size choice from the previous one
+  useEffect(()=>{
+    setSize('');
+    setSizeError(false);
+  },[productId]);
 
   const fetchProductData = async ()=>{
     products.map((item)=>{
@@ -54,15 +79,31 @@ const Product = () => {
           <p className='mt-5 text-3xl font-medium'>{currency}{productData.price}</p>
           <p className='mt-5 text-gray-500 md:w-4/5'>{productData.description}</p>
           <div className="flex flex-col gap-4 my-8">
-            <p>Select Size</p>
-            <div className='flex gap-2'>
-              {productData.sizes.map((item,index)=>(
-                <button onClick={()=>setSize(item)} className={`border py-2 px-4 bg-gray-100 ${item===size? 'border-orange-500 ':''}`} key={index}>{item}</button>
+            <p>Select Size{size && <span className='text-gray-500'>: {size}</span>}</p>
+            <div className='flex flex-wrap gap-2'>
+              {productData.sizes.map((item)=>(
+                <button
+                  type='button'
+                  key={item}
+                  onClick={()=>{ setSize(item); setSizeError(false); }}
+                  aria-pressed={item===size}
+                  className={`border py-2 px-4 min-w-12 transition-colors ${item===size
+                    ? 'bg-black text-white border-black'
+                    : 'bg-gray-100 border-gray-200 hover:border-gray-500'}`}
+                >
+                  {item}
+                </button>
               ))}
-
             </div>
+            {sizeError && <p className='text-sm text-red-600'>Please select a size</p>}
           </div>
-          <button onClick={()=>addToCart(productData._id,size)} className='bg-black text-white px-8 py-3 text-sm active:bg-gray-700'>ADD TO CART</button>
+          <button
+            type='button'
+            onClick={handleAddToCart}
+            className={`w-full sm:w-auto px-8 py-3 text-sm text-white transition-colors ${justAdded ? 'bg-green-700' : 'bg-black hover:bg-gray-800 active:bg-gray-700'}`}
+          >
+            {justAdded ? '✓ ADDED TO CART' : 'ADD TO CART'}
+          </button>
           <hr className='mt-8 sm:w-4/5'/>
           <div  className='text-sm text-gray-500 mt-5 flex flex-col gap-1'>
             <p>100% Original Product</p>
