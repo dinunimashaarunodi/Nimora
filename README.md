@@ -1,138 +1,144 @@
-# Nimora — E-commerce Platform
+<p align="center">
+  <img src="frontend/public/landing.png" alt="Nimora – Live your story" width="720">
+</p>
 
-Three apps in this repo:
+<h1 align="center">Nimora</h1>
+<p align="center">A full-stack e-commerce platform for a Sri Lankan clothing brand: customer store, admin dashboard and REST API.</p>
 
-- `backend/` — Express + MongoDB REST API (auth, products, cart, orders)
-- `frontend/` — customer-facing store (React + Vite + Tailwind)
-- `admin/` — admin dashboard for managing products and orders (React + Vite + Tailwind)
+<p align="center">
+  <a href="https://nimora-two.vercel.app">Live store</a> ·
+  <a href="docs/CHANGELOG.md">Changelog</a> ·
+  <a href="docs/ROADMAP.md">Roadmap</a>
+</p>
 
-Project progress is tracked in [`docs/`](docs/): [roadmap](docs/ROADMAP.md), [changelog](docs/CHANGELOG.md) and [security audit](docs/SECURITY_AUDIT.md).
+<p align="center">
+  <img src="https://github.com/dinunimashaarunodi/Nimora/actions/workflows/ci.yml/badge.svg" alt="CI">
+  <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white" alt="React 19">
+  <img src="https://img.shields.io/badge/Express-5-000000?logo=express" alt="Express 5">
+  <img src="https://img.shields.io/badge/MongoDB-Mongoose_9-47A248?logo=mongodb&logoColor=white" alt="MongoDB">
+  <img src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4">
+</p>
 
-## Local development
+---
 
-Each app needs its own `.env` (copy from the matching `.env.sample`).
+## Screenshots
+
+| Store home | Collection with filters | Product page |
+|---|---|---|
+| ![Store home](docs/screenshots/home.png) | ![Collection with filters](docs/screenshots/collection.png) | ![Product page](docs/screenshots/product.png) |
+
+The live store runs on Render's free plan, so the first visit can take up to a minute while the API wakes up. The admin dashboard is private and needs the owner's login.
+
+## Features
+
+### Customer store
+- Product catalog with search, category filters and related products
+- Sizes with **stock tracked per size**; "out of stock" shown live
+- Cart that works as a guest and **merges into the saved cart on login**
+- Checkout with **discount codes** (% off or fixed amount), delivery fee from the server, Cash on Delivery
+- Order history, order detail page, and cancellation while an order is still "Order Placed"
+- **Verified-buyer reviews**: only customers whose order was delivered can review a product
+- Wishlist, saved addresses, profile, change password
+- Sign-up email verification, **password reset by email**, order confirmation and shipping-update emails
+- SEO: page titles and descriptions, `sitemap.xml`, `robots.txt`, link previews for WhatsApp and Facebook
+
+### Admin dashboard
+- **Sales dashboard**: revenue, orders per day, top products, low stock, orders needing attention
+- Add, edit and remove products, with images stored on Cloudinary
+- Order management with search, status filter and status updates
+- Discount code manager (limits, expiry, uses per customer, usage stats)
+- Review moderation (hide or delete), contact messages and newsletter subscribers
+
+### Security and reliability
+- **Prices are calculated on the server**; totals sent by the browser are ignored
+- Input validation on every endpoint and MongoDB query-filter sanitising
+- JWT auth, bcrypt password hashing, `helmet` headers, strict CORS allowlist
+- Rate limits on the API, login, emails, coupon checks and reviews
+- Safe handling of the last use of a discount code when two customers order at once
+- Upload limits (5 MB, images only) and cleanup of unused Cloudinary images
+- A written [security audit](docs/SECURITY_AUDIT.md) with each finding and its fix
+
+## Tech stack
+
+| Part | Technology |
+|---|---|
+| Store (`frontend/`) | React 19, Vite, Tailwind CSS 4, React Router 7, Axios |
+| Admin (`admin/`) | React 19, Vite, Tailwind CSS 4 |
+| API (`backend/`) | Node.js, Express 5, MongoDB Atlas with Mongoose 9, JWT, Multer, Cloudinary |
+| Email | Brevo transactional email API |
+| Testing and CI | Node test suites with `mongodb-memory-server`; GitHub Actions runs tests, lint, builds and `npm audit` on every push |
+| Hosting | Store and admin on Vercel, API on Render |
+
+## Architecture
 
 ```
-backend/   -> cp .env.sample .env   then fill in real values
-frontend/  -> cp .env.sample .env   (defaults already point at localhost:4000)
-admin/     -> cp .env.sample .env   (defaults already point at localhost:4000)
+ Customer ──► Store (React, Vercel) ─┐
+                                     ├──► REST API (Express, Render) ──► MongoDB Atlas
+ Owner ────► Admin (React, Vercel) ──┘              │
+                                                    ├──► Cloudinary (product images)
+                                                    └──► Brevo (emails)
 ```
 
-Backend `.env` needs:
-- `MONGODB_URI` — a MongoDB Atlas connection string (see below)
-- `JWT_SECRET` — any long random string
-- `ADMIN_EMAIL` / `ADMIN_PASSWORD` — credentials for logging into the admin dashboard
-- `CLOUDINARY_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_SECRET_KEY` — for product image uploads
-- `ALLOWED_ORIGINS` — comma-separated frontend origins allowed to call the API. If empty, all cross-origin requests are refused.
-- `TRUST_PROXY` — number of reverse proxies in front of the API (default `1` for nginx). Needed so rate limits apply per visitor. Use `0` if there is no proxy.
-- *Optional, for emails:* `BREVO_API_KEY`, `MAIL_FROM`, `MAIL_FROM_NAME`, `STORE_URL`, `ORDER_NOTIFY_EMAIL`. Without them the shop runs normally and skips emails. Setup: [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md#turn-on-emails-brevo-free).
+## What I built
 
-Run each app:
+I started Nimora in April 2025 from a React e-commerce starter template: the basic store pages, cart and a simple Express API. Since then I have turned it into a working shop for my own clothing brand. My main work:
 
-```
-cd backend && npm install && npm run server   # http://localhost:4000
-cd frontend && npm install && npm run dev     # http://localhost:5173
-cd admin && npm install && npm run dev        # http://localhost:5174 (or next free port)
-```
+- **Made checkout safe.** The server now works out every order total itself, checks every request, and limits how fast anyone can call the login and order endpoints. I wrote up each problem I found and its fix in a [security audit](docs/SECURITY_AUDIT.md).
+- **Built the shop features a real store needs:** stock for each size, discount codes, reviews from customers who actually received their order, a wishlist, saved addresses and a profile page.
+- **Built the admin side:** a sales dashboard, product editing, order search and filters, discount and review management, and pages for contact messages and newsletter sign-ups.
+- **Added emails:** sign-up verification, password reset, order confirmations and shipping updates, sent through Brevo.
+- **Made it findable:** page titles and descriptions, a sitemap, and link previews when a product is shared on WhatsApp or Facebook.
+- **Set up testing and deployment:** backend tests that run against a temporary database, GitHub Actions that test, lint, build and audit all three apps on every push, and hosting on Render and Vercel after moving off AWS EC2.
 
-Tests (backend): `cd backend && npm test`. They start a temporary MongoDB (downloaded once, a few hundred MB) and never touch the real database. GitHub runs them, plus builds and audits of all three apps, on every push (`.github/workflows/ci.yml`).
+## Run it locally
 
-### Products
+You need Node.js 20.19 or newer, a MongoDB Atlas connection string and a Cloudinary account (both have free tiers).
 
-Products are added and removed through the admin dashboard. (The old starter catalog and its seed script were removed on 2026-12-12.)
-
-To remove **every** product at once (for example, to start a new catalog), run this on the machine whose `backend/.env` has the real `MONGODB_URI` and `CLOUDINARY_*` values:
-
-```
+```bash
+# 1. API
 cd backend
-npm run clear-products            # dry run: shows what would be deleted
-npm run clear-products -- --yes   # really deletes
+cp .env.sample .env      # fill in MONGODB_URI, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD, CLOUDINARY_*
+npm install
+npm run server           # http://localhost:4000
+
+# 2. Store
+cd ../frontend
+cp .env.sample .env      # already points at localhost:4000
+npm install
+npm run dev              # http://localhost:5173
+
+# 3. Admin
+cd ../admin
+cp .env.sample .env
+npm install
+npm run dev              # http://localhost:5174
 ```
 
-This saves a backup to `backend/backups/`, then deletes the product images from Cloudinary (except images that past orders still show), deletes all products, and empties customers' saved carts. Orders are not touched.
+Emails are optional. Without the Brevo variables the shop runs normally and skips emails. The full list of environment variables is in each app's `.env.sample`.
 
-## Setting up the required accounts
+### Tests
 
-### 1. MongoDB Atlas (free tier)
-1. Create an account at mongodb.com/cloud/atlas and create a free (M0) cluster.
-2. Under **Database Access**, create a database user with a password.
-3. Under **Network Access**, add the public IP of wherever the backend runs (e.g. your EC2 instance's Elastic IP), or `0.0.0.0/0` if you'd rather not maintain an IP allowlist.
-4. Under **Connect > Drivers**, copy the connection string — it looks like `mongodb+srv://<user>:<password>@<cluster>.mongodb.net`. Use it as `MONGODB_URI` (the app appends the database name itself).
+```bash
+cd backend
+npm test
+```
 
-### 2. Cloudinary (free tier)
-1. Create an account at cloudinary.com.
-2. The dashboard home page shows your **Cloud name**, **API Key**, and **API Secret** — use those directly.
-
-### 3. Generate a JWT secret
-Run locally: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` and use the output as `JWT_SECRET`.
+The tests start a temporary in-memory MongoDB and never touch a real database. They cover order pricing, stock, accounts and emails, coupons and reviews, the dashboard stats and SEO routes.
 
 ## Deployment
 
-### Backend → Render (current)
+- API on Render: [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md) (Blueprint in [`render.yaml`](render.yaml))
+- Store and admin on Vercel: import the repo twice, with root directory `frontend` and `admin`, and set `VITE_BACKEND_URL` to the API's URL. Both include a `vercel.json` SPA rewrite.
 
-The backend is deployed on Render using the Blueprint in [`render.yaml`](render.yaml). It has automatic HTTPS and redeploys on every push to `main`. Follow the step-by-step guide: **[docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md)**.
+## Roadmap
 
-### Backend → AWS EC2 (previous setup, kept for reference)
-1. Launch a free-tier-eligible EC2 instance (Ubuntu 22.04, t2.micro/t3.micro). Allocate an Elastic IP and associate it with the instance so the address stays fixed across restarts.
-2. Security group: allow inbound SSH (22, restricted to your IP), HTTP (80), and HTTPS (443).
-3. SSH in, install Node.js and git, then:
-   ```
-   git clone <this repo>
-   cd Nimora/backend
-   npm install
-   ```
-4. Create `backend/.env` on the instance with the real production values (see the env var list above).
-5. Run it under PM2 so it survives disconnects/reboots:
-   ```
-   sudo npm i -g pm2
-   pm2 start server.js --name nimora-backend
-   pm2 startup   # run the command it prints
-   pm2 save
-   ```
-6. Install nginx as a reverse proxy from port 80 to the app's port (whatever `PORT` resolves to, e.g. 5000):
-   ```
-   sudo apt install -y nginx
-   ```
-   `/etc/nginx/sites-available/default`:
-   ```nginx
-   server {
-       listen 80 default_server;
-       listen [::]:80 default_server;
-       server_name <elastic-ip-or-domain>;
+- Online payments with PayHere (LKR)
+- Server-side search and pagination for the catalog
+- Admin accounts with roles and 2FA
+- Error monitoring and structured logs
 
-       location / {
-           proxy_pass http://localhost:5000;
-           proxy_http_version 1.1;
-           proxy_set_header Upgrade $http_upgrade;
-           proxy_set_header Connection 'upgrade';
-           proxy_set_header Host $host;
-           proxy_set_header X-Real-IP $remote_addr;
-           proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-           proxy_set_header X-Forwarded-Proto $scheme;
-           proxy_cache_bypass $http_upgrade;
-       }
-   }
-   ```
-   Then `sudo nginx -t && sudo systemctl reload nginx`.
-7. **(Required)** Point a domain at the Elastic IP and use Certbot for a free TLS cert, so the API is served over HTTPS. Passwords and login tokens are sent to the API, and the HTTPS sites on Vercel can't call an HTTP API anyway (browsers block it as mixed content):
-   ```
-   sudo apt install -y certbot python3-certbot-nginx
-   sudo certbot --nginx -d api.yourdomain.com
-   ```
-8. Add the instance's Elastic IP to MongoDB Atlas Network Access (see above).
+See [docs/ROADMAP.md](docs/ROADMAP.md) for the full plan.
 
-### Frontend & Admin → Vercel
-1. In Vercel, **Add New > Project**, import the repo.
-2. For the storefront: set **Root Directory** to `frontend`. Framework preset: Vite. Add environment variable `VITE_BACKEND_URL` = your backend's public URL (Elastic IP or domain).
-3. Repeat as a second Vercel project for the admin dashboard: **Root Directory** `admin`, same `VITE_BACKEND_URL`.
-4. Both apps include a `vercel.json` with an SPA rewrite rule so client-side routing (React Router) works on refresh/deep links.
+## License
 
-### After deploying
-1. On the EC2 instance, set `ALLOWED_ORIGINS` in `backend/.env` to your two Vercel URLs (comma-separated), e.g.
-   `https://nimora.vercel.app,https://nimora-admin.vercel.app` — then `pm2 restart nimora-backend` so CORS allows them.
-2. Add products through the deployed admin dashboard.
-
-## Notes on current scope
-
-- Checkout only supports **Cash on Delivery**. Stripe/Razorpay packages are installed in the backend but not wired up — hook them into `backend/controllers/orderController.js` and `frontend/src/pages/PlaceOrder.jsx` when ready to accept online payments.
-- There is no password-reset flow yet ("Forgot your password?" on the login page is a placeholder).
+MIT. See [LICENSE](LICENSE).
