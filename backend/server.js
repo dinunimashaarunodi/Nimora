@@ -2,7 +2,7 @@ import express from "express"
 import cors from "cors"
 import helmet from "helmet"
 import multer from "multer"
-import rateLimit from "express-rate-limit"
+import rateLimit, { ipKeyGenerator } from "express-rate-limit"
 import "dotenv/config"
 
 import connectDB from "./config/db.js"
@@ -14,11 +14,11 @@ import orderRouter from "./routes/orderRoute.js"
 import { newsletterRouter, contactRouter } from "./routes/inboxRoute.js"
 import couponRouter from "./routes/couponRoute.js"
 import reviewRouter from "./routes/reviewRoute.js"
-import { emailEnabled, storeUrl } from "./utils/mailer.js"
+import { emailEnabled, storeUrl, startEmailWorker } from "./utils/mailer.js"
 import { productPreview, sitemap } from "./controllers/seoController.js"
 import { ValidationError } from "./utils/validate.js"
 import { MAX_IMAGE_BYTES } from "./middleware/multer.js"
-import { DELIVERY_FEE, MAX_QUANTITY_PER_LINE } from "./config/shop.js"
+import { DELIVERY_FEE, MAX_QUANTITY_PER_LINE, CATALOG, SIZES, ONE_SIZE, ONE_SIZE_CATEGORIES } from "./config/shop.js"
 
 const requiredEnv = ["MONGODB_URI", "JWT_SECRET", "ADMIN_EMAIL", "ADMIN_PASSWORD", "CLOUDINARY_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_SECRET_KEY"]
 const missingEnv = requiredEnv.filter((key) => !process.env[key])
@@ -65,9 +65,11 @@ app.use(cors({
     credentials: true
 }))
 
+// Generous, because mobile networks often put many customers behind one
+// internet address (see the per-account limits below).
 const apiLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    limit: 300,
+    limit: 1000,
     standardHeaders: true,
     legacyHeaders: false
 })
@@ -80,8 +82,45 @@ const authLimiter = rateLimit({
     legacyHeaders: false,
     message: { success: false, message: "Too many attempts, please try again later." }
 })
-app.use("/api/user/login", authLimiter)
-app.use("/api/user/register", authLimiter)
+// Customer login. Counted per account, not only per internet address, so
+// customers sharing a mobile network address don't block each other, while
+// guessing one account's password stays slow from any number of addresses.
+// Only failed logins count.
+const tooManyLogins = { success: false, message: "Too many failed logins. Please wait 15 minutes, or reset your password." }
+const emailKey = (req) =>
+    typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase().slice(0, 254) : ""
+const loginPerAccountLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    skipSuccessfulRequests: true,
+    keyGenerator: (req) => `account:${emailKey(req)}`,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: tooManyLogins
+})
+const loginPerAddressLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 100,
+    skipSuccessfulRequests: true,
+    keyGenerator: (req) => `ip:${ipKeyGenerator(req.ip)}`,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: tooManyLogins
+})
+app.post("/api/user/login", loginPerAddressLimiter, loginPerAccountLimiter)
+
+// Sign-ups: each one sends a confirmation email, so keep bots from making
+// many (the outbox also caps those emails per day, VERIFY_EMAILS_PER_DAY).
+const signupLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    limit: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: "Too many new accounts from this connection. Please try again in an hour." }
+})
+app.post("/api/user/register", signupLimiter)
+
+// The only admin: strict, per internet address
 app.use("/api/user/admin", authLimiter)
 app.use("/api/user/reset-password", authLimiter)
 app.use("/api/user/verify-email", authLimiter)
@@ -136,7 +175,11 @@ app.get("/api/config", (req, res) => {
         success: true,
         currency: "LKR",
         deliveryFee: DELIVERY_FEE,
-        maxQuantityPerLine: MAX_QUANTITY_PER_LINE
+        maxQuantityPerLine: MAX_QUANTITY_PER_LINE,
+        catalog: CATALOG,
+        sizes: SIZES,
+        oneSize: ONE_SIZE,
+        oneSizeCategories: ONE_SIZE_CATEGORIES
     })
 })
 
@@ -194,5 +237,8 @@ if (!emailEnabled()) {
 } else if (!storeUrl()) {
     console.warn("STORE_URL is not set: links in emails will be broken.")
 }
+
+// Sends saved emails that are waiting for a retry (utils/mailer.js)
+startEmailWorker()
 
 app.listen(port, () => console.log(`Server started on PORT: ${port}`))

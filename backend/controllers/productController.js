@@ -1,9 +1,10 @@
 import fs from "fs"
+import mongoose from "mongoose"
 import { v2 as cloudinary } from "cloudinary"
 import productModel from "../models/productModel.js"
 import reviewModel from "../models/reviewModel.js"
 import { deleteUnusedImages } from "../utils/productImages.js"
-import { CATEGORIES, SUB_CATEGORIES, SIZES, MAX_PRODUCT_PRICE, MAX_STOCK } from "../config/shop.js"
+import { CATALOG, CATEGORIES, SIZES, ONE_SIZE, MAX_PRODUCT_PRICE, MAX_STOCK } from "../config/shop.js"
 import {
     ValidationError, handleError, requireString, requireObjectId, requireOneOf, roundMoney
 } from "../utils/validate.js"
@@ -19,8 +20,12 @@ const parseSizes = (raw) => {
         throw new ValidationError("Select at least one size")
     }
     sizes.forEach((size) => requireOneOf(size, "Size", SIZES))
-    // Keep the standard S → XXL order and drop duplicates
-    return SIZES.filter((size) => sizes.includes(size))
+    // Keep the standard S → XL order and drop duplicates
+    const clean = SIZES.filter((size) => sizes.includes(size))
+    if (clean.includes(ONE_SIZE) && clean.length > 1) {
+        throw new ValidationError(`"${ONE_SIZE}" can't be combined with other sizes`)
+    }
+    return clean
 }
 
 const parsePrice = (raw) => {
@@ -55,15 +60,56 @@ const parseStock = (raw, sizes) => {
     return clean
 }
 
+// The stock the admin form showed when it was opened (edit only), e.g.
+// {"S":4,"M":0}. Missing or unreadable = unknown (older admin versions).
+const parseStockBase = (raw) => {
+    if (typeof raw !== "string" || raw === "") return null
+    try {
+        const base = JSON.parse(raw)
+        return base && typeof base === "object" && !Array.isArray(base) ? base : null
+    } catch {
+        return null
+    }
+}
+
+// Turns the stock typed in the edit form into a database update that keeps
+// sales made while the form was open: for a size the product already tracks,
+// only the change the admin made (typed - shown) is applied, as an atomic $inc.
+// New sizes, or edits without a starting value, are set as typed. Sizes no
+// longer offered are removed. `lowered` lists sizes that went down, which the
+// caller stops at 0.
+const buildStockUpdate = (product, sizes, typed, base) => {
+    const saved = product.stock instanceof Map ? Object.fromEntries(product.stock) : (product.stock || {})
+    const $set = {}
+    const $inc = {}
+    const $unset = {}
+    const lowered = []
+    for (const size of sizes) {
+        const shown = base?.[size]
+        if (Number.isInteger(shown) && Object.hasOwn(saved, size)) {
+            const change = typed[size] - shown
+            if (change !== 0) $inc[`stock.${size}`] = change
+            if (change < 0) lowered.push(size)
+        } else {
+            $set[`stock.${size}`] = typed[size]
+        }
+    }
+    for (const size of Object.keys(saved)) {
+        if (!sizes.includes(size)) $unset[`stock.${size}`] = 1
+    }
+    return { $set, $inc, $unset, lowered }
+}
+
 // Validates every field the add and edit forms share.
 const parseProductFields = (body) => {
     const sizes = parseSizes(body.sizes)
+    const category = requireOneOf(body.category, "Category", CATEGORIES)
     return {
         name: requireString(body.name, "Product name", { max: 200 }),
         description: requireString(body.description, "Description", { max: 5000 }),
         price: parsePrice(body.price),
-        category: requireOneOf(body.category, "Category", CATEGORIES),
-        subCategory: requireOneOf(body.subCategory, "Sub category", SUB_CATEGORIES),
+        category,
+        subCategory: requireOneOf(body.subCategory, "Sub category", CATALOG[category]),
         sizes,
         stock: parseStock(body.stock, sizes),
         bestseller: body.bestseller === "true"
@@ -72,8 +118,14 @@ const parseProductFields = (body) => {
 
 const IMAGE_SLOTS = ["image1", "image2", "image3", "image4"]
 
+// Photos straight from a phone camera can be 4000+ pixels and several MB.
+// Cloudinary stores at most 2000 × 2000 (same shape), which is plenty for
+// zooming in; pages then ask for smaller copies (see productImage in the
+// store and admin).
+const UPLOAD_LIMIT = { width: 2000, height: 2000, crop: "limit" }
+
 const uploadImage = async (file) => {
-    const result = await cloudinary.uploader.upload(file.path, { resource_type: "image" })
+    const result = await cloudinary.uploader.upload(file.path, { resource_type: "image", transformation: [UPLOAD_LIMIT] })
     return result.secure_url
 }
 
@@ -133,11 +185,26 @@ const updateProduct = async (req, res) => {
             images[slot] = url
         }
 
-        const update = { ...fields, image: images }
-        // Older admin versions don't send stock: keep what is saved
-        if (fields.stock === undefined) delete update.stock
+        const { stock: newStock, ...otherFields } = fields
+        const update = { $set: { ...otherFields, image: images } }
+        let lowered = []
+        if (newStock !== undefined) {
+            const stockUpdate = buildStockUpdate(product, fields.sizes, newStock, parseStockBase(body.stockBase))
+            Object.assign(update.$set, stockUpdate.$set)
+            if (Object.keys(stockUpdate.$inc).length) update.$inc = stockUpdate.$inc
+            if (Object.keys(stockUpdate.$unset).length) update.$unset = stockUpdate.$unset
+            lowered = stockUpdate.lowered
+        }
+        // (Older admin versions don't send stock: what is saved is kept.)
 
-        await productModel.findByIdAndUpdate(id, update)
+        await productModel.updateOne({ _id: id }, update)
+        // Lowering stock while items were selling could go below 0: stop at 0.
+        for (const size of lowered) {
+            await productModel.updateOne(
+                { _id: id, [`stock.${size}`]: mongoose.trusted({ $lt: 0 }) },
+                { $set: { [`stock.${size}`]: 0 } }
+            )
+        }
 
         if (replaced.length > 0) {
             try {

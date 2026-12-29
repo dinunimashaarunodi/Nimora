@@ -6,6 +6,7 @@ import axios from 'axios'
 import { formatMoney, formatDate, orderNumber, statusStyle } from '../utils/format'
 import VerifyEmailBanner from '../components/VerifyEmailBanner'
 import usePageMeta from '../utils/usePageMeta'
+import { productImage } from '../utils/image'
 
 const Orders = () => {
   usePageMeta('My orders')
@@ -73,7 +74,7 @@ const Orders = () => {
               </div>
               <div className='flex items-center gap-2 mt-4 overflow-hidden'>
                 {order.items.slice(0, 4).map((item) => (
-                  <img key={`${item.productId || item._id}-${item.size}`} src={item.image?.[0]} alt={item.name} className='w-12 h-12 sm:w-14 sm:h-14 object-cover bg-gray-50' />
+                  <img key={`${item.productId || item._id}-${item.size}`} src={productImage(item.image?.[0], 200)} loading='lazy' decoding='async' alt={item.name} className='w-12 h-12 sm:w-14 sm:h-14 object-cover bg-gray-50' />
                 ))}
                 {order.items.length > 4 && <span className='text-sm text-gray-500'>+{order.items.length - 4} more</span>}
               </div>

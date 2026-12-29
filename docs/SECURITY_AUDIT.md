@@ -83,3 +83,61 @@ No endpoint checked the type or shape of incoming data. Effects:
 | B5 | Product page shows hard-coded fake ratings ("4 stars (122)") | ✅ removed |
 | B6 | Product page "Description" tab shows tutorial filler text, not the product description | ✅ |
 | B7 | Leftover template content: "Forever" brand, `forever.com` emails, fake US address, Lorem Ipsum | ✅ replaced with real Nimora details |
+
+---
+
+## Review 2 — 2026-12-29 (whole codebase, live setup)
+
+Proposed fixes; each waits for the owner's approval before work starts. IDs R1, R2, … are used in [ROADMAP.md](ROADMAP.md) Phase 4.
+
+**Problems that exist today**
+
+| ID | Problem | Effect | Status |
+|---|---|---|---|
+| R1 | A new axios advisory (GHSA-26pv-57r2-4g6r, high) in the store and admin. The automatic checks on `main` have failed since 2026-12-26. A Copilot branch fixes the admin only. | Red ✗ on GitHub; real risk is low (the apps use a full backend address) | ✅ 2026-12-29 |
+| R2 | Saving a product in the admin overwrites its stock with the numbers shown when the form was opened | Orders placed while the form was open are "given back", so the shop can sell items it doesn't have | ✅ only the typed change is applied (2026-12-29) |
+| R3 | Product photos are served at full upload size, with no lazy loading; Home/About/Contact pictures are 0.8–1.2 MB PNGs | Slow on mobile data; uses up Cloudinary's free monthly allowance | ✅ Cloudinary sizing + lazy loading + WebP (2026-12-29) |
+| R4 | Every sign-up sends an email, and one visitor may sign up 20 times per 15 minutes | Bots can use up Brevo's 300 emails/day; password resets and order emails then stop for the rest of the day | ✅ daily caps on sign-up/contact emails, 10 sign-ups/h per address, bot field (2026-12-29) |
+| R5 | Login (20 per 15 min) and API (300 per 15 min) limits count per internet address only | Mobile networks often put many customers behind one address, so real customers can be blocked at busy times | ✅ failed logins counted per account and per address; API limit 1,000 (2026-12-29) |
+| R6 | Cash-on-delivery orders are never marked paid | Admin shows "Payment: Pending" even for delivered orders | ⬜ |
+| R7 | Order status can go backwards (e.g. Delivered → Order Placed) | A mistaken click lets the customer cancel a delivered order, and the stock is added back | ⬜ |
+| R8 | No "page not found" page in the store | Mistyped or old links show an empty page | ⬜ |
+| R9 | No security headers on the two Vercel sites (no Content-Security-Policy, the admin can be shown inside other sites, the admin can be listed by Google) | Makes stealing logins (kept in browser storage, S5) and click-tricks easier | ⬜ |
+
+**Risks as the shop grows**
+
+| ID | Risk | Status |
+|---|---|---|
+| R10 | No database backups (Atlas free M0 has none) | ✅ `npm run backup` / `npm run restore` (2026-12-29); the owner must run it regularly |
+| R11 | Free-plan limits: Render sleeps (~1 min first load, link previews fail); Atlas 512 MB; Cloudinary 25 credits/month; Brevo 300 emails/day; Vercel Hobby is for non-commercial use | ⬜ owner decision on paid plans |
+| R12 | The store downloads every product on every visit; the admin loads every order | ⬜ (fine for hundreds, slow for thousands) |
+| R13 | No error monitoring or uptime alert: a broken checkout goes unnoticed | ⬜ |
+| R14 | One shared admin password, no 2FA, admin logins can't be ended early (S4) | ⬜ |
+| R15 | No Privacy/Terms/Returns pages; customers can't delete their account (Sri Lanka's Personal Data Protection Act) | ⬜ needs owner details |
+| R16 | Small races: a fast double-tap on "Add to cart" can count once; one customer placing two orders at the same moment could use a once-per-customer code twice; a server restart in the middle of checkout could lose a stock count or a code use | ⬜ low |
+
+### Review 2 — architecture, database and API (2026-12-29)
+
+**Architecture today:** store and admin are two separate React sites on Vercel; one Express API on Render (Singapore); MongoDB Atlas M0 (Mumbai); Cloudinary for images; Brevo for email. One API ("monolith") is the right size for this shop: keep it, don't split it into services.
+
+| ID | Area | Finding | Status |
+|---|---|---|---|
+| R17 | Architecture | The server (Singapore) and database (Mumbai) are in different countries. Every database step crosses that distance, and a checkout makes about 10 in a row. | ⬜ align regions when moving to paid plans |
+| R18 | Architecture | Emails are "send and forget": if the server restarts or sleeps just after an order, the email is lost with no retry and no record | ✅ outbox with retries (2026-12-29) |
+| R19 | Architecture | Rate-limit counts live in server memory: they reset whenever the free server sleeps or restarts, and won't work with two servers | ⬜ low (fix when upgrading) |
+| R20 | Architecture | Categories, sub-categories and sizes are written in code in three places (backend, admin, store); "Winterwear" and S–XXL only may not fit the shop | ✅ one catalog in backend/config/shop.js, served by /api/config (2026-12-29) |
+| R21 | Architecture | No API version: the store and admin must always be deployed together with the backend | ⬜ low (rule: one push to `main`) |
+| R22 | Database | Missing indexes for orders by date and status, and products by date/category: every admin order list and dashboard reads every order | ✅ (2026-12-29) |
+| R23 | Database | Orders keep no status history (only the cancel time) and have no courier / tracking number | ⬜ |
+| R24 | Database | Order numbers are random 8-character codes (#6F3A9C1B), hard to read over the phone | ⬜ |
+| R25 | Database | Mixed data types: dates stored as numbers in orders/products but as dates elsewhere; IDs stored as text in orders/reviews | ⬜ leave for now (needs a migration) |
+| R26 | Database | Products can't be hidden, only deleted (which also deletes their reviews) | ⬜ |
+| R27 | Database | The cart is rewritten whole on every change (cause of the double-tap issue in R16) | ⬜ |
+| R28 | Database | Address fields are US-style (state, zipcode, country) instead of Sri Lankan districts | ⬜ |
+| R29 | API | Several reads use POST (product/single, cart/get, order/userorders, order/detail, review/mine), so browsers and CDNs can't cache them | ⬜ |
+| R30 | API | No caching on the product list: every visit goes Render → Mumbai database | ⬜ |
+| R31 | API | The public product list returns every product at once, with exact stock numbers for every size | ⬜ |
+| R32 | API | Placing an order isn't safe to retry: if the connection drops after the order is saved, trying again creates a second order and takes stock twice | ✅ checkout id + unique index (2026-12-29) |
+| R33 | API | Non-standard login header (`token` instead of `Authorization: Bearer`), IDs in the body instead of the URL | ⬜ low |
+| R34 | API | No API reference document | ⬜ |
+

@@ -14,9 +14,22 @@ export const ORDER_STATUSES = [
     "Cancelled"
 ]
 
-export const CATEGORIES = ["Men", "Women", "Kids"]
-export const SUB_CATEGORIES = ["Topwear", "Bottomwear", "Winterwear"]
-export const SIZES = ["S", "M", "L", "XL", "XXL"]
+// The catalog: categories and the sub-categories inside each. This is the
+// ONLY place they are listed: the store's filters and the admin form read
+// them from GET /api/config. Women's wear (decided 2026-12-29).
+export const CATALOG = {
+    Clothes: ["Tops", "Dresses", "Skirts & Pants", "Sarees"],
+    Accessories: ["Bags", "Jewellery", "Scarves"]
+}
+export const CATEGORIES = Object.keys(CATALOG)
+export const SUB_CATEGORIES = Object.values(CATALOG).flat()
+
+// Sizes, in the order shown. "One size" (accessories, free-size items) is
+// never combined with the others.
+export const ONE_SIZE = "One size"
+export const SIZES = ["S", "M", "L", "XL", ONE_SIZE]
+// Categories whose new products start with "One size" picked in the admin
+export const ONE_SIZE_CATEGORIES = ["Accessories"]
 
 // Highest quantity allowed for one product + size in a cart or order
 export const MAX_QUANTITY_PER_LINE = 20

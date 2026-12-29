@@ -10,7 +10,9 @@
     "start": "node server.js",
     "server": "nodemon server.js",
     "clear-products": "node scripts/clearProducts.js",
-    "test": "node tests/unit.test.mjs && node tests/images.test.mjs && node tests/stock-orders.test.mjs && node tests/accounts-email.test.mjs && node tests/account-stats-seo.test.mjs && node tests/coupons-reviews.test.mjs"
+    "backup": "node scripts/backup.js",
+    "restore": "node scripts/restore.js",
+    "test": "node tests/unit.test.mjs && node tests/images.test.mjs && node tests/stock-orders.test.mjs && node tests/accounts-email.test.mjs && node tests/account-stats-seo.test.mjs && node tests/coupons-reviews.test.mjs && node tests/backup.test.mjs"
   },
   "author": "",
   "license": "ISC",

@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 
 const SHOP = 'Nimora'
 const DEFAULT_DESCRIPTION =
-  "Shop the latest men's, women's and kids' clothing from Nimora, Sri Lanka. Cash on delivery."
+  "Shop women's clothing and accessories from Nimora, Sri Lanka: tops, dresses, sarees, bags and jewellery. Cash on delivery."
 
 const setMeta = (attr, key, content) => {
   let tag = document.head.querySelector(`meta[${attr}="${key}"]`)
@@ -29,7 +29,7 @@ const setCanonical = (href) => {
 // product pages come from the backend instead (see frontend/vercel.json).
 const usePageMeta = (title, description = DEFAULT_DESCRIPTION) => {
   useEffect(() => {
-    const fullTitle = title ? `${title} | ${SHOP}` : `${SHOP} – Clothing for men, women and kids`
+    const fullTitle = title ? `${title} | ${SHOP}` : `${SHOP} – Women's clothing and accessories`
     const text = String(description || DEFAULT_DESCRIPTION).replace(/\s+/g, ' ').trim().slice(0, 200)
     document.title = fullTitle
     setMeta('name', 'description', text)

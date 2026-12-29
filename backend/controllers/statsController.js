@@ -9,6 +9,7 @@ import orderModel from "../models/orderModel.js"
 import productModel from "../models/productModel.js"
 import userModel from "../models/userModel.js"
 import messageModel from "../models/messageModel.js"
+import emailModel from "../models/emailModel.js"
 import { handleError, roundMoney } from "../utils/validate.js"
 import { isStockTracked, stockFor } from "../utils/stock.js"
 
@@ -35,7 +36,7 @@ const getStats = async (req, res) => {
             month: today - (CHART_DAYS - 1) * DAY_MS
         }
 
-        const [recentOrders, allTimeRows, statusRows, products, customers, newCustomers, unreadMessages] = await Promise.all([
+        const [recentOrders, allTimeRows, statusRows, products, customers, newCustomers, unreadMessages, failedEmails, waitingEmails] = await Promise.all([
             orderModel.find({ date: mongoose.trusted({ $gte: since.month }) })
                 .select("date amount deliveryFee status items.productId items.name items.price items.quantity")
                 .lean(),
@@ -54,7 +55,10 @@ const getStats = async (req, res) => {
             productModel.find({}).select("name sizes stock image").lean(),
             userModel.countDocuments(),
             userModel.countDocuments({ createdAt: mongoose.trusted({ $gte: new Date(since.month) }) }),
-            messageModel.countDocuments({ read: false })
+            messageModel.countDocuments({ read: false }),
+            // Emails given up in the last 7 days, and ones waiting for a retry
+            emailModel.countDocuments({ status: "failed", failedAt: mongoose.trusted({ $gte: new Date(now - 7 * DAY_MS) }) }),
+            emailModel.countDocuments({ status: "pending" })
         ])
 
         // ---- last 30 days, per day and per period ----
@@ -143,7 +147,9 @@ const getStats = async (req, res) => {
             productCount: products.length,
             customers,
             newCustomers,
-            unreadMessages
+            unreadMessages,
+            failedEmails,
+            waitingEmails
         })
     } catch (error) {
         handleError(res, error)

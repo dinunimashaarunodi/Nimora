@@ -78,7 +78,7 @@ const sendMessage = async (req, res) => {
         if (!isBot(body)) {
             const saved = await messageModel.create({ name, email, phone, message })
             if (ownerEmail()) {
-                sendEmailInBackground({ to: ownerEmail(), replyTo: email, ...contactMessageOwnerTemplate(saved) })
+                sendEmailInBackground({ kind: "contact", to: ownerEmail(), replyTo: email, ...contactMessageOwnerTemplate(saved) })
             }
         }
         res.json({ success: true, message: "Thank you! We've received your message and will reply soon." })

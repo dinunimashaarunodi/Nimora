@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import axios from 'axios'
 import { toast } from 'react-toastify'
 import { backendUrl } from '../config'
+import { productImage } from '../utils/image'
 
 // Product reviews. Only customers with a delivered order can write one;
 // they appear in the store straight away, and can be hidden or deleted here.
@@ -79,7 +80,7 @@ const Reviews = ({ token }) => {
       {shown.map((r) => (
         <div key={r._id} className={`flex flex-col gap-3 rounded border bg-white p-4 sm:flex-row sm:items-start ${r.hidden ? 'border-gray-200 opacity-60' : 'border-gray-200'}`}>
           {r.productImage ? (
-            <img src={r.productImage} alt="" className="h-16 w-16 flex-shrink-0 rounded object-cover" />
+            <img src={productImage(r.productImage, 150)} loading="lazy" alt="" className="h-16 w-16 flex-shrink-0 rounded object-cover" />
           ) : (
             <div className="h-16 w-16 flex-shrink-0 rounded bg-gray-100" />
           )}

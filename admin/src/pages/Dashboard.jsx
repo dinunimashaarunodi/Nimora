@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import axios from 'axios'
 import { toast } from 'react-toastify'
 import { backendUrl, currency } from '../config'
+import { productImage } from '../utils/image'
 
 // ---- number formats ----
 const money = (n) =>
@@ -175,12 +176,14 @@ const Dashboard = ({ token }) => {
       </div>
 
       {/* Needs attention */}
-      {(waiting > 0 || stats.unreadMessages > 0 || stats.lowStock.length > 0 || stats.untrackedProducts > 0) && (
+      {(waiting > 0 || stats.unreadMessages > 0 || stats.lowStock.length > 0 || stats.untrackedProducts > 0 || stats.failedEmails > 0 || stats.waitingEmails > 0) && (
         <div className="flex flex-col gap-2 rounded border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           <p className="font-medium">Needs attention</p>
           {waiting > 0 && <Link to="/orders" className="underline">{waiting} new {waiting === 1 ? 'order' : 'orders'} waiting to be packed</Link>}
           {stats.unreadMessages > 0 && <Link to="/messages" className="underline">{stats.unreadMessages} unread {stats.unreadMessages === 1 ? 'message' : 'messages'}</Link>}
           {stats.lowStock.length > 0 && <span>{stats.lowStock.length} {stats.lowStock.length === 1 ? 'product is' : 'products are'} low on stock (see below)</span>}
+          {stats.failedEmails > 0 && <span>{stats.failedEmails} {stats.failedEmails === 1 ? 'email' : 'emails'} could not be sent in the last 7 days. Check the Brevo settings in Render (BREVO_API_KEY, MAIL_FROM) and your Brevo account.</span>}
+          {stats.waitingEmails > 0 && <span>{stats.waitingEmails} {stats.waitingEmails === 1 ? 'email is' : 'emails are'} waiting to be sent again (Brevo didn't accept {stats.waitingEmails === 1 ? 'it' : 'them'} the first time)</span>}
           {stats.untrackedProducts > 0 && <Link to="/list" className="underline">{stats.untrackedProducts} {stats.untrackedProducts === 1 ? 'product has' : 'products have'} no stock entered</Link>}
         </div>
       )}
@@ -241,7 +244,7 @@ const Dashboard = ({ token }) => {
             <div className="flex max-h-72 flex-col gap-2 overflow-y-auto">
               {stats.lowStock.map((p) => (
                 <Link key={p.productId} to={`/edit/${p.productId}`} className="flex items-center gap-3 rounded p-1 hover:bg-gray-50">
-                  {p.image && <img src={p.image} alt="" className="h-9 w-9 rounded object-cover" />}
+                  {p.image && <img src={productImage(p.image, 100)} loading="lazy" alt="" className="h-9 w-9 rounded object-cover" />}
                   <span className="flex-1 text-sm text-gray-700">{p.name}</span>
                   <span className="text-xs">
                     {p.sizes.map((s) => (

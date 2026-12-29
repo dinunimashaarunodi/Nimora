@@ -19,10 +19,10 @@ import {
 
 // Order emails never delay or fail the request (see utils/mailer.js).
 const emailCustomer = (order, template) =>
-    sendEmailInBackground({ to: order.address?.email, toName: order.address?.firstName, ...template })
+    sendEmailInBackground({ kind: "order", to: order.address?.email, toName: order.address?.firstName, ...template })
 
 const emailOwner = (template) => {
-    if (ownerEmail()) sendEmailInBackground({ to: ownerEmail(), ...template })
+    if (ownerEmail()) sendEmailInBackground({ kind: "owner", to: ownerEmail(), ...template })
 }
 
 // The client only says WHAT it wants: product, size and quantity.
@@ -84,6 +84,21 @@ const priceItems = async (requested) => {
     return { items, subtotal: roundMoney(subtotal) }
 }
 
+// The checkout id the store sends (see frontend PlaceOrder). Optional, so
+// older store versions keep working without the retry protection.
+const requestIdFrom = (body) => {
+    const raw = body?.requestId
+    if (raw === undefined || raw === null || raw === "") return undefined
+    if (typeof raw !== "string" || !/^[A-Za-z0-9-]{8,64}$/.test(raw)) {
+        throw new ValidationError("Checkout id is invalid. Please refresh the page and try again.")
+    }
+    return raw
+}
+
+// The answer for an order that already exists for this checkout id
+const alreadyPlaced = (res, order) =>
+    res.json({ success: true, message: "Order placed", amount: order.amount, orderId: order._id, alreadyPlaced: true })
+
 // The optional discount code sent with checkout. Empty = none.
 const couponCodeFrom = (body) => {
     const raw = body?.couponCode
@@ -118,6 +133,11 @@ const checkCouponForCart = async (req, res) => {
 const placeOrder = async (req, res) => {
     try {
         const userId = req.userId
+        const requestId = requestIdFrom(req.body)
+        if (requestId) {
+            const existing = await orderModel.findOne({ userId, requestId })
+            if (existing) return alreadyPlaced(res, existing)
+        }
         const requested = parseRequestedItems(req.body?.items)
         const address = parseAddress(req.body?.address)
         const { items, subtotal } = await priceItems(requested)
@@ -149,11 +169,18 @@ const placeOrder = async (req, res) => {
                 deliveryFee: DELIVERY_FEE,
                 paymentMethod: "COD",
                 payment: false,
-                date: Date.now()
+                date: Date.now(),
+                requestId
             })
         } catch (error) {
             await releaseStock(items)
             await releaseCouponUse(discount?.code)
+            // Two copies of the same checkout arrived together: the other one
+            // saved the order first, so answer with that one.
+            if (error?.code === 11000 && requestId) {
+                const existing = await orderModel.findOne({ userId, requestId })
+                if (existing) return alreadyPlaced(res, existing)
+            }
             throw error
         }
 

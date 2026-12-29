@@ -12,10 +12,10 @@ const About = () => {
         <Title text1={'ABOUT'} text2={' US'}/>
       </div>
       <div className='my-10 flex flex-col md:flex-row gap-16'>
-        <img className='w-full md:max-w-[450px]' src={assets.about_img} alt=''/>
+        <img className='w-full md:max-w-[450px]' src={assets.about_img} loading='lazy' alt=''/>
         <div className='flex flex-col justify-center gap-6 md:w-2/4 text-gray-600'>
-          <p>Nimora is a clothing store from Morawaka, Sri Lanka, made for people who want to look good and feel comfortable every day. We bring together everyday essentials and standout pieces for men, women and kids, in fabrics that suit our warm climate and styles that last beyond a single season.</p>
-          <p>Every piece in our collection is chosen with care, from soft cotton tops and t-shirts to relaxed trousers and jackets for cooler evenings. We look closely at the fabric, the stitching and the fit, so that what arrives at your door is something you will reach for again and again.</p>
+          <p>Nimora is a clothing store from Morawaka, Sri Lanka, made for people who want to look good and feel comfortable every day. We bring together everyday essentials and standout pieces for women, from tops, dresses and sarees to bags, jewellery and scarves, in fabrics that suit our warm climate and styles that last beyond a single season.</p>
+          <p>Every piece in our collection is chosen with care, from soft cotton tops and flowing dresses to sarees for special days and the accessories that finish a look. We look closely at the fabric, the stitching and the fit, so that what arrives at your door is something you will reach for again and again.</p>
           <b className='text-gray-800'>Our Mission</b>
           <p>Our mission at Nimora is to make good clothing easy to find: well made, fairly priced, and delivered to your door, so every customer can dress with comfort and confidence.</p>
         </div>

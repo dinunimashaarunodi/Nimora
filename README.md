@@ -55,6 +55,11 @@ The live store runs on Render's free plan, so the first visit can take up to a m
 - JWT auth, bcrypt password hashing, `helmet` headers, strict CORS allowlist
 - Rate limits on the API, login, emails, coupon checks and reviews
 - Safe handling of the last use of a discount code when two customers order at once
+- Retry-safe checkout: a repeated request (dropped connection) never creates a second order
+- Stock edits in the admin keep sales made while the form was open
+- Email outbox with automatic retries, and daily caps so bots can't use up the email allowance
+- Login limits per account (customers sharing a mobile network address don't block each other)
+- Images served at the size shown, in WebP/AVIF, via Cloudinary
 - Upload limits (5 MB, images only) and cleanup of unused Cloudinary images
 - A written [security audit](docs/SECURITY_AUDIT.md) with each finding and its fix
 
@@ -123,7 +128,20 @@ cd backend
 npm test
 ```
 
-The tests start a temporary in-memory MongoDB and never touch a real database. They cover order pricing, stock, accounts and emails, coupons and reviews, the dashboard stats and SEO routes.
+The tests start a temporary in-memory MongoDB and never touch a real database. They cover order pricing, stock, accounts and emails, coupons and reviews, the dashboard stats and SEO routes, and a backup-and-restore round trip.
+
+### Backups
+
+The free Atlas plan keeps no backups, so make your own (e.g. every week, and before big changes):
+
+```bash
+cd backend
+npm run backup                                   # saves backend/backups/db-<date>/
+npm run restore -- backups/db-<date>             # dry run: shows what it would do
+npm run restore -- backups/db-<date> --yes       # restores into an empty database
+```
+
+Both need `MONGODB_URI` in `backend/.env` on your computer (the same value as in Render). Backups contain customers' personal details: keep them private (`backups/` is git-ignored).
 
 ## Deployment
 

@@ -31,7 +31,8 @@ await mongoose.connect(rs.getUri(), { dbName: "test" })
 
 let uploads = 0
 const deleted = []
-cloudinary.uploader.upload = async () => ({ secure_url: `https://res.cloudinary.com/test/image/upload/v1/img${++uploads}.png` })
+let lastUploadOptions
+cloudinary.uploader.upload = async (filePath, options) => { lastUploadOptions = options; return { secure_url: `https://res.cloudinary.com/test/image/upload/v1/img${++uploads}.png` } }
 cloudinary.api.delete_resources = async (ids) => { deleted.push(...ids) }
 
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "nimora-test-"))
@@ -51,7 +52,7 @@ const address = { firstName: "A", lastName: "B", email: "a@b.com", street: "1 Ma
 const stockOf = async (id, size) => (await productModel.findById(id)).stock?.get(size)
 
 // ---------- Add product with stock ----------
-const base = { name: "Linen Shirt", description: "Soft", price: "2500", category: "Men", subCategory: "Topwear", sizes: '["S","M"]', bestseller: "false" }
+const base = { name: "Linen Shirt", description: "Soft", price: "2500", category: "Clothes", subCategory: "Tops", sizes: '["S","M"]', bestseller: "false" }
 fails(await call(product.addProduct, { body: { ...base, stock: '{"S":3}' }, files: { image1: [fakeFile("a")] } }), 400, /stock for size M/, "missing size stock")
 fails(await call(product.addProduct, { body: { ...base, stock: '{"S":3,"M":-1}' }, files: { image1: [fakeFile("a")] } }), 400, /stock for size M/, "negative stock")
 fails(await call(product.addProduct, { body: { ...base, stock: '{"S":3,"M":1.5}' }, files: { image1: [fakeFile("a")] } }), 400, /stock for size M/, "decimal stock")
@@ -62,6 +63,7 @@ for (let i = 0; i < 50 && fs.existsSync(f1.path); i++) await new Promise((r) => 
 assert.ok(!fs.existsSync(f1.path), "temp file removed")
 const shirt = await productModel.findOne({ name: "Linen Shirt" })
 assert.deepEqual(Object.fromEntries(shirt.stock), { S: 3, M: 2 }, "only chosen sizes stored")
+assert.deepEqual(lastUploadOptions.transformation, [{ width: 2000, height: 2000, crop: "limit" }], "photos stored at most 2000 px")
 const SHIRT = String(shirt._id)
 
 // untracked product (old admin: no stock field)
@@ -166,6 +168,77 @@ assert.equal(after.image.length, 3, "extra slot appended, no gaps")
 assert.ok(after.image.every(Boolean))
 fails(await call(product.updateProduct, { body: { ...base, id: "aaaaaaaaaaaaaaaaaaaaaaaa", stock: '{"S":1,"M":1}' } }), 404, /not found/, "missing product")
 fails(await call(product.updateProduct, { body: { ...base, id: { $ne: null } } }), 400, /Product/, "injected id")
+
+// ---------- Edit while orders come in (R2) ----------
+// The form was opened showing S:10, M:4. Then 3 × S and 1 × M sold.
+await productModel.updateOne({ _id: SHIRT }, { $set: { sizes: ["S", "M"], stock: { S: 10, M: 4 } } })
+const shownStock = JSON.stringify({ S: 10, M: 4 })
+r = await call(order.placeOrder, { userId: u2, body: { address, items: [{ productId: SHIRT, size: "S", quantity: 3 }, { productId: SHIRT, size: "M", quantity: 1 }] } })
+ok(r, "order while editing")
+// Admin only changed the name and raised M to 6 (+2), left S as shown
+ok(await call(product.updateProduct, { body: { ...base, id: SHIRT, name: "Shirt v3", sizes: '["S","M"]', stock: '{"S":10,"M":6}', stockBase: shownStock } }), "save after sales")
+after = await productModel.findById(SHIRT)
+assert.deepEqual(Object.fromEntries(after.stock), { S: 7, M: 5 }, "sales kept: S 10-3, M 4-1+2")
+// Lowering below what is left stops at 0
+ok(await call(product.updateProduct, { body: { ...base, id: SHIRT, sizes: '["S","M"]', stock: '{"S":10,"M":0}', stockBase: JSON.stringify({ S: 10, M: 6 }) } }), "lower M by 6")
+after = await productModel.findById(SHIRT)
+assert.deepEqual(Object.fromEntries(after.stock), { S: 7, M: 0 }, "never below 0")
+// A newly added size is set as typed; a removed size is dropped
+ok(await call(product.updateProduct, { body: { ...base, id: SHIRT, sizes: '["S","L"]', stock: '{"S":7,"L":4}', stockBase: JSON.stringify({ S: 7, M: 0 }) } }), "add L, drop M")
+after = await productModel.findById(SHIRT)
+assert.deepEqual(Object.fromEntries(after.stock), { S: 7, L: 4 }, "L set, M removed")
+// Without stockBase (older admin) the typed numbers are saved as they are
+ok(await call(product.updateProduct, { body: { ...base, id: SHIRT, sizes: '["S","L"]', stock: '{"S":2,"L":1}' } }), "old admin")
+after = await productModel.findById(SHIRT)
+assert.deepEqual(Object.fromEntries(after.stock), { S: 2, L: 1 })
+// A broken stockBase is ignored (treated as older admin), never an error
+ok(await call(product.updateProduct, { body: { ...base, id: SHIRT, sizes: '["S","L"]', stock: '{"S":3,"L":1}', stockBase: "{oops" } }), "bad base ignored")
+assert.deepEqual(Object.fromEntries((await productModel.findById(SHIRT)).stock), { S: 3, L: 1 })
+
+// ---------- "One size" accessories (R20) ----------
+ok(await call(product.addProduct, { body: { ...base, name: "Tote Bag", category: "Accessories", subCategory: "Bags", sizes: '["One size"]', stock: '{"One size":3}' }, files: { image1: [fakeFile("bag")] } }), "add bag")
+const bag = await productModel.findOne({ name: "Tote Bag" })
+assert.deepEqual(bag.sizes, ["One size"])
+ok(await call(cart.addToCart, { userId: u2, body: { itemId: String(bag._id), size: "One size" } }), "bag in cart")
+ok(await call(order.placeOrder, { userId: u2, body: { address, items: [{ productId: String(bag._id), size: "One size", quantity: 2 }] } }), "order bag")
+assert.equal(await stockOf(bag._id, "One size"), 1, "one-size stock taken")
+fails(await call(order.placeOrder, { userId: u2, body: { address, items: [{ productId: String(bag._id), size: "One size", quantity: 2 }] } }), 409, /Only 1 left/, "one-size stock limit")
+
+// ---------- Retried checkout doesn't make a second order (R32) ----------
+await orderModel.createIndexes()
+await productModel.updateOne({ _id: SHIRT }, { $set: { sizes: ["S", "L"], stock: { S: 10, L: 10 } } })
+const countOrders = (userId) => orderModel.countDocuments({ userId: String(userId) })
+const checkout = (userId, requestId, quantity = 2) =>
+  call(order.placeOrder, { userId, body: { address, requestId, items: [{ productId: SHIRT, size: "S", quantity }] } })
+
+let ordersBefore = await countOrders(u1)
+const first = await checkout(u1, "retry-test-0001")
+ok(first, "first try")
+assert.equal(first.body.alreadyPlaced, undefined)
+const again = await checkout(u1, "retry-test-0001")
+ok(again, "retry with the same id")
+assert.equal(again.body.alreadyPlaced, true)
+assert.equal(String(again.body.orderId), String(first.body.orderId), "same order returned")
+assert.equal(await countOrders(u1), ordersBefore + 1, "only one order")
+assert.equal(await stockOf(SHIRT, "S"), 8, "stock taken once")
+
+// Two copies sent at the same moment: still one order, stock taken once
+ordersBefore = await countOrders(u1)
+const [c1, c2] = await Promise.all([checkout(u1, "retry-test-0002", 3), checkout(u1, "retry-test-0002", 3)])
+ok(c1, "parallel 1"); ok(c2, "parallel 2")
+assert.equal(String(c1.body.orderId), String(c2.body.orderId), "both answers name the same order")
+assert.equal(await countOrders(u1), ordersBefore + 1, "parallel copies made one order")
+assert.equal(await stockOf(SHIRT, "S"), 5, "parallel copies took stock once")
+
+// The same id from another customer is a separate checkout
+ok(await checkout(u2, "retry-test-0002", 1), "other customer, same id")
+assert.equal(await stockOf(SHIRT, "S"), 4)
+// No id (older store version): works as before
+ok(await checkout(u1, undefined, 1), "no id")
+ok(await checkout(u1, undefined, 1), "no id again = a second order")
+assert.equal(await stockOf(SHIRT, "S"), 2)
+fails(await checkout(u1, "bad id!"), 400, /Checkout id/, "bad id")
+fails(await checkout(u1, { $ne: null }), 400, /Checkout id/, "injected id")
 
 // ---------- Guest cart merge ----------
 await productModel.updateOne({ _id: SHIRT }, { $set: { sizes: ["S", "M"], stock: { S: 2, M: 30 } } })

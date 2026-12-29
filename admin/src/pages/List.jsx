@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import axios from 'axios'
 import { toast } from 'react-toastify'
 import { backendUrl, currency } from '../config'
+import { productImage } from '../utils/image'
 
 // "S 4 · M 0 · L 12", or null when the product doesn't track stock
 const stockSummary = (item) => {
@@ -92,7 +93,7 @@ const List = ({ token }) => {
               return (
                 <tr key={item._id} className="border-b border-gray-100 last:border-0">
                   <td className="px-4 py-3">
-                    <img src={item.image?.[0]} alt={item.name} className="h-12 w-12 rounded object-cover" />
+                    <img src={productImage(item.image?.[0], 150)} loading="lazy" alt={item.name} className="h-12 w-12 rounded object-cover" />
                   </td>
                   <td className="px-4 py-3 text-gray-800">
                     {item.name}

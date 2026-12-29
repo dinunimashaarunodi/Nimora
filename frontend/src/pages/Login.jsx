@@ -14,12 +14,14 @@ const Login = () => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  // Hidden field people never see; bots that fill it in are refused
+  const [website, setWebsite] = useState('');
 
   const onSubmitHandler = async (event) => {
     event.preventDefault();
     try {
       if (currentState === 'Sign Up') {
-        const response = await axios.post(backendUrl + '/api/user/register', { name, email, password })
+        const response = await axios.post(backendUrl + '/api/user/register', { name, email, password, website })
         if (response.data.success) {
           setToken(response.data.token)
           localStorage.setItem('token', response.data.token)
@@ -56,6 +58,7 @@ const Login = () => {
         <hr className='border-none h-[1.5px] w-8 bg-gray-800' />
 
       </div>
+      {currentState === 'Sign Up' && <input value={website} onChange={(e) => setWebsite(e.target.value)} type='text' name='website' tabIndex={-1} autoComplete='off' aria-hidden='true' className='hidden' />}
       {currentState === 'Login' ? '' : <input onChange={(e) => setName(e.target.value)} value={name} type="text" className='w-full px-3 py-2 border border-gray-800' placeholder='Name' required />}
       <input onChange={(e) => setEmail(e.target.value)} value={email} type="email" className='w-full px-3 py-2 border border-gray-800' placeholder='Email' required />
       <input onChange={(e) => setPassword(e.target.value)} value={password} type="password" minLength={currentState === 'Sign Up' ? 8 : undefined} className='w-full px-3 py-2 border border-gray-800' placeholder='Password' required />

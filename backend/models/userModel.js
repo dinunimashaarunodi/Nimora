@@ -40,6 +40,9 @@ const userSchema = new mongoose.Schema({
     passwordChangedAt: Date
 }, { minimize: false, timestamps: true })
 
+// Dashboard: new customers in the last 30 days
+userSchema.index({ createdAt: -1 })
+
 const userModel = mongoose.models.user || mongoose.model("user", userSchema)
 
 export default userModel

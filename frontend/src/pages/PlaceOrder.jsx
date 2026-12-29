@@ -6,6 +6,22 @@ import axios from 'axios'
 import { toast } from 'react-toastify'
 import usePageMeta from '../utils/usePageMeta'
 
+// One id per checkout, kept for the browser tab until the order succeeds.
+// If the connection drops after the server saved the order, pressing
+// PLACE ORDER again sends the same id, and the server answers with the
+// order it already has instead of making a second one.
+const CHECKOUT_ID_KEY = 'checkoutRequestId'
+const checkoutRequestId = () => {
+  let id = sessionStorage.getItem(CHECKOUT_ID_KEY)
+  if (!id) {
+    // randomUUID is missing in some older phone browsers
+    id = crypto.randomUUID?.() ||
+      Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
+    sessionStorage.setItem(CHECKOUT_ID_KEY, id)
+  }
+  return id
+}
+
 const PlaceOrder = () => {
   usePageMeta('Checkout')
 
@@ -104,14 +120,16 @@ const PlaceOrder = () => {
         address: formData,
         items: orderItems,
         saveAddress: saveAddress && !matchesSaved,
-        couponCode: coupon?.code || ''
+        couponCode: coupon?.code || '',
+        requestId: checkoutRequestId()
       }
 
       const response = await axios.post(backendUrl + '/api/order/place', orderData, { headers: { token } })
 
       if (response.data.success) {
+        sessionStorage.removeItem(CHECKOUT_ID_KEY)
         setCartItems({})
-        toast.success('Order placed successfully')
+        toast.success(response.data.alreadyPlaced ? 'Your order was already placed. Here it is.' : 'Order placed successfully')
         navigate(`/orders/${response.data.orderId}`)
       } else {
         toast.error(response.data.message)
@@ -122,6 +140,12 @@ const PlaceOrder = () => {
       if (error.response?.status === 401) {
         handleExpiredLogin()
         navigate('/login')
+        return
+      }
+      if (!error.response) {
+        // No answer at all: the order may or may not have been saved.
+        // Retrying is safe (same checkout id), so say so.
+        toast.error("We couldn't reach the shop. Check your connection and press PLACE ORDER again: you won't get a second order.")
         return
       }
       toast.error(error.response?.data?.message || 'Something went wrong')

@@ -5,6 +5,36 @@ IDs (`S1`, `B2`, …) refer to [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
 
 ---
 
+## 2026-12-29 — Phase 4, group 2: indexes, email outbox, faster images, login limits, new catalog
+
+Approved by the owner (R22, R18, R3, R4, R5, R20 in [SECURITY_AUDIT.md](SECURITY_AUDIT.md)).
+
+- **R22 — Database indexes** for orders (by date, by status, per customer), products (by date, by category) and new customers. Render builds them on the next start.
+- **R18 — Email outbox.** Every email is saved first (`models/emailModel.js`), sent at once, and if Brevo fails it is retried after 1 min, 5 min, 30 min, 2 h and 6 h, then given up. An email cut off by a restart is picked up again. Brevo refusing an address (HTTP 400) is given up at once. The server checks the outbox every minute (on Render's free plan, as soon as it wakes). Sent and failed emails are deleted after 30 days. The admin dashboard's "Needs attention" shows failed and waiting emails.
+- **R4 — Fake sign-ups can't use up the daily emails.** Confirmation emails are limited to 100 a day (`VERIFY_EMAILS_PER_DAY`) and contact-form notifications to 50 (`CONTACT_EMAILS_PER_DAY`); accounts are still created and customers can ask for a new link later. Order, password and owner emails are never limited. Sign-ups: 10 per hour per internet address, and a hidden field that bots fill in.
+- **R5 — Login limits per account.** 10 wrong passwords on one account → that account waits 15 minutes ("…or reset your password"), from any number of addresses. Per internet address: 100 failed logins per 15 minutes. Successful logins never count. The general API limit is now 1,000 requests per 15 minutes per address. Other customers on the same mobile network address are no longer blocked. The admin login keeps its strict limit.
+- **R3 — Much smaller images.**
+  - Product photos are requested from Cloudinary at the size shown (`f_auto,q_auto,w_…`: WebP/AVIF, auto quality) — 600 px on product cards, 1200 px on the product page, 200–300 px thumbnails; lazy loading below the top of the page.
+  - New uploads are stored at most 2000 × 2000 px.
+  - Page pictures converted to WebP: home picture 1,535 KB → 43 KB, About 1,173 → 112 KB, Contact 1,037 → 64 KB, logo 321 → 23 KB (same look).
+- **R20 — New catalog, in one place.** `backend/config/shop.js` now holds: **Clothes** (Tops, Dresses, Skirts & Pants, Sarees) and **Accessories** (Bags, Jewellery, Scarves); sizes **S, M, L, XL** and **One size** (never combined with other sizes). The store's filters and the admin form read them from `/api/config`. A sub-category must belong to its category. In the admin, choosing Accessories picks "One size". Products saved with an old category or size (e.g. Men, XXL) show a yellow note in the admin until they are changed.
+- **Wording:** store titles, Google description, footer and About page now say women's clothing and accessories (no more "men, women and kids").
+- **Tests:** outbox retries, giving up, restarts and daily limits; the bot field; one-size accessories end to end; category/size rules; real-server check of the login and sign-up limits. All 7 test files pass; store and admin build.
+
+---
+
+## 2026-12-29 — Phase 4, group 1: checks green, stock edits, retry-safe checkout, backups
+
+Approved by the owner from Review 2 ([SECURITY_AUDIT.md](SECURITY_AUDIT.md), R1, R2, R32, R10).
+
+- **R1 — GitHub checks green again.** axios 1.20 → 1.23 in the store and admin (advisory GHSA-26pv-57r2-4g6r), plus a dev-only `semver` fix in the store. All three apps: 0 known vulnerabilities. The `copilot/fix-admin-github-actions-job` branch is no longer needed (it only fixed the admin).
+- **R2 — Saving a product no longer overwrites stock.** The edit form now also sends the stock it showed when it was opened (`stockBase`), and the server applies only the change typed, as an atomic `$inc`. Example: form opened at M = 4, 1 sold meanwhile, admin types 6 → saved as 5 (4 − 1 + 2), not 6. Stock never goes below 0. New sizes are set as typed; removed sizes are dropped. Older admin versions (no `stockBase`) behave as before. The form explains this under the stock boxes.
+- **R32 — A retried checkout never makes a second order.** The store sends a checkout id (`requestId`, kept for the tab until the order succeeds). If the same id arrives again, even two copies at the same moment, the server answers with the order it already saved: one order, stock and discount code taken once. A unique index on (customer, checkout id) guarantees it. When the store gets no answer at all, it now says retrying is safe.
+- **R10 — Database backups.** `npm run backup` saves every collection to `backend/backups/db-<date>/` (Extended JSON, so IDs and dates are exact). `npm run restore -- <folder>` puts it back: dry run first, refuses to write over existing data unless `--replace` is given. See README → Backups.
+- **Tests:** new cases for edits during sales and for retried/parallel checkouts; new `tests/backup.test.mjs` (backup → restore into a second database → compare). All 7 test files pass; store and admin build.
+
+---
+
 ## 2026-12-12 — Phase 3 (part 2): discount codes and product reviews
 
 **Discount codes** (admin → **Discounts**, `/api/coupon/*`)
