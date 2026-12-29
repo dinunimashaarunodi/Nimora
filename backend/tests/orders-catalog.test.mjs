@@ -36,9 +36,9 @@ const call = async (fn, req) => {
   const res = {
     code: 200, body: null, headers: {},
     status(c) { this.code = c; return this },
+    set(h, v) { this.headers = { ...this.headers, ...(typeof h === "string" ? { [h]: v } : h) }; return this },  vary() { return this },
     json(b) { this.body = b; return this },
     send(b) { this.body = b; return this },
-    set(k, v) { this.headers[k] = v; return this },
     type() { return this },
   }
   await fn({ body: {}, query: {}, headers: {}, params: {}, ...req }, res)
@@ -94,6 +94,27 @@ fails(await call(order.updateStatus, { body: { orderId: id1, status: "Delivered"
 const id2 = String(many[0].body.orderId)
 ok(await call(order.cancelOrder, { userId: u1, body: { orderId: id2 } }), "customer cancel")
 assert.deepEqual((await orderModel.findById(id2)).statusHistory.map((e) => [e.status, e.by]), [["Order Placed", "customer"], ["Cancelled", "customer"]])
+
+// ---------- R7: steps only go forward unless confirmed; R6: COD paid on delivery ----------
+const codId = String(many[2].body.orderId)
+const st = (status, extra = {}) => call(order.updateStatus, { body: { orderId: codId, status, ...extra } })
+ok(await st("Shipped"), "skipping ahead is allowed")
+fails(await st("Packing"), 409, /already "Shipped".*needs confirming/, "going back needs confirming")
+assert.equal((await orderModel.findById(codId)).status, "Shipped", "refused move changed nothing")
+ok(await st("Packing", { allowBackward: true }), "confirmed backward move")
+fails(await st("Order Placed", { allowBackward: "yes" }), 409, /needs confirming/, "only true confirms")
+let cod = await orderModel.findById(codId)
+assert.equal(cod.payment, false, "not paid before delivery")
+ok(await st("Delivered"), "delivered")
+cod = await orderModel.findById(codId)
+assert.equal(cod.payment, true, "COD paid once delivered"); assert.ok(cod.paidAt instanceof Date)
+ok(await st("Out for delivery", { allowBackward: true }), "back from delivered")
+cod = await orderModel.findById(codId)
+assert.equal(cod.payment, false, "unpaid again after moving back"); assert.equal(cod.paidAt, undefined)
+assert.deepEqual(cod.statusHistory.map((e) => e.status), ["Order Placed", "Shipped", "Packing", "Delivered", "Out for delivery"])
+ok(await st("Delivered"), "delivered again")
+ok(await st("Cancelled"), "a delivered order can still be cancelled (e.g. returned)")
+assert.equal((await orderModel.findById(codId)).payment, true, "cancel leaves payment as it was")
 
 // ---------- R23: courier and tracking number ----------
 const id3 = String(many[1].body.orderId)
@@ -170,6 +191,32 @@ ok(r, "postal code may be left out")
 fails(await call(account.saveAddress, { userId: u1, body: { address: { ...address, state: "Southern" } } }), 400, /district/, "saved address district")
 ok(await call(account.saveAddress, { userId: u1, body: { address: { ...address, state: "galle" } } }), "save address")
 assert.equal((await userModel.findById(u1)).addresses.at(-1).state, "Galle")
+
+// ---------- R30 + R31: cached public list, stock numbers capped ----------
+const big = await productModel.create({ name: "Big Stock Tee", description: "t", price: 1500, image: ["i"], category: "Clothes", subCategory: "Tops", sizes: ["S", "M"], date: Date.now(), stock: { S: 140, M: 4 } })
+const BIG = String(big._id)
+const pub = async () => (await call(product.listProducts, {})).body.products.find((p) => p.name === "Big Stock Tee")
+let lst = await call(product.listProducts, {})
+assert.equal(lst.headers["Cache-Control"], "no-cache", "public list: browsers re-check")
+let tee = lst.body.products.find((p) => p.name === "Big Stock Tee")
+assert.deepEqual(tee.stock, { S: 20, M: 4 }, "public stock capped at 20, low stock exact")
+assert.equal(tee.hidden, undefined, "hidden flag not shown publicly")
+const adminList = await call(product.listProducts, admin)
+assert.equal(adminList.headers["Cache-Control"], "private, no-store")
+assert.equal(adminList.body.products.find((p) => p.name === "Big Stock Tee").stock.get("S"), 140, "admin sees exact stock")
+const single = await call(product.singleProduct, { body: { productId: BIG } })
+assert.deepEqual(single.body.product.stock, { S: 20, M: 4 }, "single product capped too")
+assert.equal((await call(product.singleProduct, { ...admin, body: { productId: BIG } })).body.product.stock.get("S"), 140)
+// The cached list updates straight away when stock changes (an order)...
+ok(await call(order.placeOrder, { userId: u1, body: { address, items: [{ productId: BIG, size: "M", quantity: 3 }] } }), "order from big stock")
+assert.equal((await pub()).stock.M, 1, "cache cleared by the order's stock change")
+// ...and when a product is hidden, edited elsewhere or deleted
+ok(await call(product.setVisibility, { ...admin, body: { id: BIG, hidden: true } }), "hide")
+assert.equal(await pub(), undefined, "hidden product leaves the cached list at once")
+await productModel.updateOne({ _id: BIG }, { $set: { hidden: false, price: 1700 } })
+assert.equal((await pub()).price, 1700, "direct database edit clears the cache too")
+await productModel.deleteOne({ _id: BIG })
+assert.equal(await pub(), undefined, "deleted product gone from the list")
 
 await mongoose.disconnect()
 await rs.stop()

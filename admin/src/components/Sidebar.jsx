@@ -13,7 +13,7 @@ const links = [
 
 const Sidebar = () => {
   return (
-    <div className="w-16 border-r border-gray-200 bg-white sm:w-56">
+    <div className="w-16 shrink-0 border-r border-gray-200 bg-white sm:w-56">
       <div className="flex flex-col gap-2 pt-6">
         {links.map((link) => (
           <NavLink

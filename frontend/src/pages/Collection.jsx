@@ -10,12 +10,12 @@ const Collection = () => {
   usePageMeta('Shop the collection', "Browse Nimora's women's clothing and accessories: tops, dresses, skirts and pants, sarees, bags, jewellery and scarves. Cash on delivery across Sri Lanka.")
 
   const {products,search,showSearch,catalog}=useContext(ShopContext);
-  // Types to show: those of the ticked categories, or all of them
-  const typeOptions = (category.length ? category : Object.keys(catalog)).flatMap((c) => catalog[c] || [])
   const [showFilter,setShowFilter]=useState(false)
   const [filterProducts,setFilterProducts]=useState([]);
   const [category,setCategory]= useState([]);
   const [subCategory,setSubCategory] =useState([]);
+  // Sub-categories to offer: those of the chosen categories (or all of them)
+  const typeOptions = (category.length ? category : Object.keys(catalog)).flatMap((c) => catalog[c] || [])
   const [sortType,setSortType]=useState('relevent')
 
   const toggleCategory =(e)=>{

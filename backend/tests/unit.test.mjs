@@ -34,7 +34,7 @@ let orderSeq = 0
 counterModel.findOneAndUpdate = async () => ({ _id: "order", seq: ++orderSeq })
 
 const call = async (fn, body, extra = {}) => {
-  const res = { code: 200, body: null, status(c) { this.code = c; return this }, json(b) { this.body = b; return this } }
+  const res = { code: 200, body: null, status(c) { this.code = c; return this }, set(h, v) { this.headers = { ...this.headers, ...(typeof h === "string" ? { [h]: v } : h) }; return this },  vary() { return this }, json(b) { this.body = b; return this } }
   await fn({ body, userId: U, ...extra }, res)
   return res
 }

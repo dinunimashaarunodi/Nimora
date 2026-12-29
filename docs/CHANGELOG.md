@@ -5,6 +5,36 @@ IDs (`S1`, `B2`, …) refer to [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
 
 ---
 
+## 2026-12-30 — Phase 4, group 4: order steps, payment on delivery, 404 page, security headers, cached product list, API reference, uptime check
+
+Approved by the owner (R6, R7, R8, R9, R30, R31, R34, R13 in [SECURITY_AUDIT.md](SECURITY_AUDIT.md)).
+
+- **Live bug found and fixed: the store's Collection page was blank.** A group 2 change (R20) used the chosen categories one line before they were defined, so the page crashed for every visitor once group 3 was deployed. Found with a headless-Chrome check of every page; it's fixed in `frontend/src/pages/Collection.jsx`. The store's lint now has `no-use-before-define`, which flags this mistake.
+- **Admin on phones:** the page area next to the sidebar was wider than a phone screen (the product list stuck out by 46 px). It now fits; wide tables scroll inside their box.
+- **R7 — Order steps go forward:** Order Placed → Packing → Shipped → Out for delivery → Delivered. Skipping ahead is fine. Going back (e.g. a wrong click) asks "Move order NIM-1001 back from Delivered to Shipped?" first; the server refuses a backward move that wasn't confirmed (`allowBackward`, 409). A correction backwards sends the customer no email.
+- **R6 — Cash on delivery is marked paid when Delivered:** `payment` becomes true with a `paidAt` date, shown in the admin. Moving an order back from Delivered makes it unpaid again (the admin is warned); cancelling leaves the payment as it was.
+- **R8 — "Page not found" page** in the store, for mistyped or old links, with buttons to the collection and home. Kept out of Google.
+- **R9 — Security headers on both Vercel sites** (`frontend/vercel.json`, `admin/vercel.json`):
+  - Content-Security-Policy: only the site's own scripts; images from Cloudinary; API calls only to the Render backend; fonts from Google Fonts (store).
+  - The sites can't be shown inside other sites.
+  - nosniff, a referrer policy, and camera/microphone/location turned off.
+  - Built files are cached for a year (their names change on every build).
+  - The admin also sends `X-Robots-Tag: noindex`, has a `noindex` tag and a `robots.txt` that blocks everything.
+  - Tested in headless Chrome on every page: nothing blocked.
+  - **If the backend address ever changes**, update `connect-src` in both `vercel.json` files too.
+- **R30 + R31 — Product list:**
+  - The public list is kept in server memory for up to 60 seconds, and any product change (edit, order, review, hide, delete) clears it at once.
+  - Browsers re-check it cheaply (an unchanged list gets "304 unchanged").
+  - Customers now see stock capped at 20 per size, so "Only 3 left" still works but your real stock levels stay private. The admin still sees exact numbers, never cached.
+  - The full list is still sent at once (R12, fine for hundreds of products).
+- **R13 — Uptime check:** new `GET /api/health` answers 200 only when the server *and* the database respond, otherwise 503. Steps for a free UptimeRobot email alert are in [DEPLOY_RENDER.md → Uptime alert](DEPLOY_RENDER.md#uptime-alert-free). Error logging (e.g. Sentry) is still open.
+- **R34 — API reference:** new [API.md](API.md) lists every endpoint: access, inputs, replies, limits, order steps.
+- **Tests:** new checks for order steps, payment on delivery, the stock cap, admin-only exact stock, and the cache clearing. All 8 backend test files pass.
+  - Against a real local server: the health check (up, then database stopped → 503) and product-list headers.
+  - In headless Chrome: every store page (logged in and out, desktop and phone widths) and every admin page, plus the Orders "move back?" flow.
+
+---
+
 ## 2026-12-29 — Phase 4, group 3: order numbers, order history and tracking, hiding products, Sri Lankan addresses
 
 Approved by the owner (R23, R24, R26, R28 in [SECURITY_AUDIT.md](SECURITY_AUDIT.md)).

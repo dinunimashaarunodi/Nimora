@@ -31,7 +31,7 @@ assert.ok(orderFilter["items.image"].$in.length === 153)
 assert.equal(await deleteUnusedImages([]), 0)
 
 // removeProduct deletes images; a Cloudinary failure doesn't fail the request
-const call = async (fn, body) => { const res = { code: 200, status(c) { this.code = c; return this }, json(b) { this.body = b; return this } }; await fn({ body }, res); return res }
+const call = async (fn, body) => { const res = { code: 200, status(c) { this.code = c; return this }, set(h, v) { this.headers = { ...this.headers, ...(typeof h === "string" ? { [h]: v } : h) }; return this },  vary() { return this }, json(b) { this.body = b; return this } }; await fn({ body }, res); return res }
 productModel.findByIdAndDelete = async () => ({ image: [u("p1"), u("p2")] })
 const reviewModel = (await imp("models/reviewModel.js")).default
 let reviewsDeletedFor = null

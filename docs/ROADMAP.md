@@ -87,7 +87,7 @@ IDs like `S1` and `B2` point to findings in [SECURITY_AUDIT.md](SECURITY_AUDIT.m
 
 ## Phase 4 — Review 2 fixes (proposed 2026-12-29)
 
-Approved and done so far: group 1 (R1, R2, R32, R10) group 2 (R22, R18, R3, R4, R5, R20) and group 3 (R23, R24, R26, R28) on 2026-12-29. The rest waits for the owner's approval.
+Approved and done: group 1 (R1, R2, R32, R10), group 2 (R22, R18, R3, R4, R5, R20) and group 3 (R23, R24, R26, R28) on 2026-12-29; group 4 (R6, R7, R8, R9, R30, R31, R34, R13 uptime) on 2026-12-30. The rest waits for the owner's approval.
 
 Details and IDs in [SECURITY_AUDIT.md → Review 2](SECURITY_AUDIT.md).
 
@@ -96,12 +96,13 @@ Details and IDs in [SECURITY_AUDIT.md → Review 2](SECURITY_AUDIT.md).
 - [x] R3 Smaller, faster images (Cloudinary resizing, lazy loading, WebP page pictures)
 - [x] R4 Protect the daily email allowance from fake sign-ups
 - [x] R5 Login limits per email + address, so shared mobile addresses don't block customers
-- [ ] R6 Mark cash-on-delivery orders paid when delivered
-- [ ] R7 Order status can only move forward (with a confirm to go back)
-- [ ] R8 "Page not found" page
-- [ ] R9 Security headers on the store and admin sites
+- [x] R6 Mark cash-on-delivery orders paid when delivered
+- [x] R7 Order status can only move forward (with a confirm to go back)
+- [x] R8 "Page not found" page
+- [x] R9 Security headers on the store and admin sites
 - [x] R10 Database backup command (saved on the owner's computer)
-- [ ] R13 Free uptime alert and error log
+- [x] R13 Uptime check (`/api/health`) + UptimeRobot steps; **owner:** create the free monitor
+- [ ] R13b Error log (e.g. Sentry; needs an account)
 - [x] R32 Safe-to-retry checkout (no duplicate orders)
 - [x] R18 Email outbox with retries
 - [x] R22 Database indexes
@@ -109,9 +110,11 @@ Details and IDs in [SECURITY_AUDIT.md → Review 2](SECURITY_AUDIT.md).
 - [x] R26 "Show in store" switch for products
 - [ ] R27 Cart changes as single atomic updates
 - [x] R28 Sri Lankan address form (districts)
-- [ ] R29 + R30 + R31 Faster, cacheable product API; public stock shown as "only X left"
+- [x] R30 + R31 Cached public product list; public stock capped at 20
+- [ ] R29 Reads as GET instead of POST (low)
 - [x] R20 Categories and sizes from one place (Clothes / Accessories, S–XL + One size)
-- [ ] R34 API reference (docs/API.md)
+- [x] R34 API reference ([API.md](API.md))
+- [ ] Automatic page check in GitHub (headless Chrome opens every page, as used for group 4), so a blank page can't reach the live site again
 - [ ] R12, R14, R15, R16, R17, R19, R21, R25, R33 Later (see Phase 3 items and owner decisions)
 
 ---

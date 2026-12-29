@@ -4,6 +4,7 @@ import helmet from "helmet"
 import multer from "multer"
 import rateLimit, { ipKeyGenerator } from "express-rate-limit"
 import "dotenv/config"
+import mongoose from "mongoose"
 
 import connectDB from "./config/db.js"
 import connectCloudinary from "./config/cloudinary.js"
@@ -166,6 +167,24 @@ app.post("/api/review/save", reviewLimiter)
 // API endpoints
 app.get("/", (req, res) => {
     res.send("API Working")
+})
+
+// For an uptime monitor (docs/DEPLOY_RENDER.md): 200 only when the server
+// AND the database answer, otherwise 503 so the monitor emails you.
+// Render's own health check stays on "/" so a database hiccup doesn't make
+// Render restart the server.
+app.get("/api/health", async (req, res) => {
+    res.set("Cache-Control", "no-store")
+    try {
+        if (mongoose.connection.readyState !== 1) throw new Error("not connected")
+        await Promise.race([
+            mongoose.connection.db.admin().ping(),
+            new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 5000))
+        ])
+        res.json({ success: true, status: "ok", database: "ok" })
+    } catch {
+        res.status(503).json({ success: false, status: "down", database: "not answering" })
+    }
 })
 
 // Public shop settings, so the store shows the same fee and limits the

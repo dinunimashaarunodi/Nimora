@@ -100,22 +100,36 @@ const Orders = ({ token }) => {
     ) {
       return
     }
+    // Steps normally only go forward; going back (e.g. a wrong click) is asked first
+    const steps = statusOptions.filter((s) => s !== 'Cancelled')
+    const backward = status !== 'Cancelled' && steps.indexOf(status) < steps.indexOf(order.status)
+    if (
+      backward &&
+      !window.confirm(
+        `Move order ${orderNumber(order)} back from "${order.status}" to "${status}"?` +
+          (order.status === 'Delivered' && order.paymentMethod === 'COD'
+            ? '\n\nIt will be marked as not paid again.'
+            : ''),
+      )
+    ) {
+      return
+    }
     setUpdatingId(order._id)
     try {
       const response = await axios.post(
         `${backendUrl}/api/order/status`,
-        { orderId: order._id, status },
+        { orderId: order._id, status, ...(backward && { allowBackward: true }) },
         { headers: { token } },
       )
       if (response.data.success) {
         toast.success(response.data.message)
-        fetchOrders()
       } else {
         toast.error(response.data.message)
       }
     } catch (error) {
       toast.error(error?.response?.data?.message || error.message)
     } finally {
+      fetchOrders()
       setUpdatingId(null)
     }
   }
@@ -228,7 +242,10 @@ const Orders = ({ token }) => {
               <div className="text-sm text-gray-600">
                 <p>Items: {order.items?.reduce((n, i) => n + (i.quantity || 0), 0)}</p>
                 <p>Method: {order.paymentMethod}</p>
-                <p>Payment: {order.payment ? 'Done' : 'Pending'}</p>
+                <p>
+                  Payment: {order.payment ? 'Paid' : 'Pending'}
+                  {order.payment && order.paidAt && ` (${shortDateTime(order.paidAt)})`}
+                </p>
                 <p>Date: {order.date ? new Date(order.date).toLocaleDateString('en-GB') : '-'}</p>
                 {order.discount?.amount > 0 && (
                   <p className="text-green-700">Discount {order.discount.code}: −{formatMoney(order.discount.amount)}</p>

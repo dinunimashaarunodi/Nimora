@@ -38,9 +38,9 @@ const call = async (fn, req) => {
   const res = {
     code: 200, body: null, headers: {}, type_: null,
     status(c) { this.code = c; return this },
+    set(h, v) { this.headers = { ...this.headers, ...(typeof h === "string" ? { [h]: v } : h) }; return this },  vary() { return this },
     json(b) { this.body = b; return this },
     send(b) { this.body = b; return this },
-    set(k, v) { this.headers[k] = v; return this },
     type(t) { this.type_ = t; return this },
   }
   await fn({ body: {}, headers: {}, params: {}, ...req }, res, (err) => { if (err) throw err })

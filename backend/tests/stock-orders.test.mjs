@@ -39,7 +39,7 @@ const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "nimora-test-"))
 const fakeFile = (name) => { const p = path.join(tmpDir, `${name}-${Math.random()}.png`); fs.writeFileSync(p, "x"); return { path: p } }
 
 const call = async (fn, req) => {
-  const res = { code: 200, body: null, status(c) { this.code = c; return this }, json(b) { this.body = b; return this } }
+  const res = { code: 200, body: null, status(c) { this.code = c; return this }, set(h, v) { this.headers = { ...this.headers, ...(typeof h === "string" ? { [h]: v } : h) }; return this },  vary() { return this }, json(b) { this.body = b; return this } }
   await fn({ body: {}, ...req }, res)
   return res
 }

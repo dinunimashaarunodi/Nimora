@@ -14,6 +14,7 @@ import ResetPassword from './pages/ResetPassword'
 import VerifyEmail from './pages/VerifyEmail'
 import Profile from './pages/Profile'
 import Wishlist from './pages/Wishlist'
+import NotFound from './pages/NotFound'
 import Navbar from './components/Navbar'
 import Cart from './pages/Cart'
 import Footer from './components/Footer'
@@ -42,8 +43,7 @@ const App = () => {
         <Route path='/place-order' element={<PlaceOrder/>}/>
         <Route path='/orders' element={<Orders/>}/>
         <Route path='/orders/:orderId' element={<OrderDetail/>}/>
-        
-
+        <Route path='*' element={<NotFound/>}/>
       </Routes>
       <Footer/>
     </div>

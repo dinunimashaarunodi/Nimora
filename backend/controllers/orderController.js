@@ -277,15 +277,27 @@ const allOrders = async (req, res) => {
     }
 }
 
-// POST /api/order/status  (admin)
-// "Cancelled" is final: it returns the stock and can't be changed afterwards.
+// POST /api/order/status  { orderId, status, allowBackward? }  (admin)
+// Steps go forward: Order Placed → Packing → Shipped → Out for delivery →
+// Delivered. Going back (e.g. a wrong click) needs allowBackward: true, which
+// the admin page sends only after asking. "Cancelled" is final: it returns
+// the stock and can't be changed afterwards.
+// Cash on delivery: the order counts as paid once Delivered (and not paid
+// again if it is moved back from Delivered).
+const STEPS = ORDER_STATUSES.filter((s) => s !== "Cancelled")
+
 const updateStatus = async (req, res) => {
     try {
         const orderId = requireObjectId(req.body?.orderId, "Order")
         const status = requireOneOf(req.body?.status, "Status", ORDER_STATUSES)
-        // Not cancelled, and not already at this status (so the history
-        // never repeats the same step)
-        const changeable = { _id: orderId, status: mongoose.trusted({ $nin: ["Cancelled", status] }) }
+        const allowBackward = req.body?.allowBackward === true
+
+        // Which current statuses may change to this one (never Cancelled, and
+        // never the same status, so the history doesn't repeat a step)
+        const from = status === "Cancelled" || allowBackward
+            ? STEPS.filter((s) => s !== status)
+            : STEPS.slice(0, STEPS.indexOf(status))
+        const changeable = { _id: orderId, status: mongoose.trusted({ $in: from }) }
 
         const order = status === "Cancelled"
             ? await cancelMatchingOrder(changeable, "admin")
@@ -298,10 +310,26 @@ const updateStatus = async (req, res) => {
             const exists = await orderModel.findById(orderId)
             if (!exists) throw new ValidationError("Order not found", 404)
             if (exists.status === "Cancelled") throw new ValidationError("Cancelled orders can't be changed", 409)
-            return res.json({ success: true, message: "Status updated" }) // already at this status
+            if (exists.status === status) return res.json({ success: true, message: "Status updated" })
+            // It is further along already: moving back needs confirming
+            return res.status(409).json({
+                success: false,
+                needsConfirm: true,
+                message: `This order is already "${exists.status}". Moving it back to "${status}" needs confirming.`
+            })
         }
-        // order is the version from before the update
-        if (order.status !== status && NOTIFY_STATUSES.includes(status)) {
+
+        if (status !== "Cancelled" && order.paymentMethod === "COD") {
+            const paid = status === "Delivered"
+            await orderModel.updateOne({ _id: orderId }, paid
+                ? { $set: { payment: true, paidAt: new Date() } }
+                : { $set: { payment: false }, $unset: { paidAt: 1 } })
+        }
+
+        // order is the version from before the update. A correction backwards
+        // sends no email (the customer already heard about the later step).
+        const movedBack = status !== "Cancelled" && STEPS.indexOf(status) < STEPS.indexOf(order.status)
+        if (NOTIFY_STATUSES.includes(status) && !movedBack) {
             emailCustomer(order, orderStatusTemplate(order, status, "admin"))
         }
         res.json({ success: true, message: "Status updated" })

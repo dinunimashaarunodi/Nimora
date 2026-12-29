@@ -58,6 +58,7 @@ const orderSchema = new mongoose.Schema({
     date: { type: Number, required: true },
     cancelledAt: { type: Number },
     cancelledBy: { type: String, enum: ["customer", "admin"] },
+    paidAt: { type: Date },   // cash on delivery: when it was marked Delivered
     statusHistory: { type: [statusEventSchema], default: [] },
     // Set by the admin when the parcel is handed to a courier
     courier: { type: String },

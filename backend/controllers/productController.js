@@ -5,6 +5,7 @@ import productModel from "../models/productModel.js"
 import { isAdminRequest } from "../middleware/adminAuth.js"
 import reviewModel from "../models/reviewModel.js"
 import { deleteUnusedImages } from "../utils/productImages.js"
+import { cachedProductList, publicProduct } from "../utils/productCache.js"
 import { CATALOG, CATEGORIES, SIZES, ONE_SIZE, MAX_PRODUCT_PRICE, MAX_STOCK } from "../config/shop.js"
 import {
     ValidationError, handleError, requireString, requireObjectId, requireOneOf, roundMoney
@@ -232,8 +233,18 @@ const updateProduct = async (req, res) => {
 // The store gets only products shown in the store; the admin gets all.
 const listProducts = async (req, res) => {
     try {
-        const filter = isAdminRequest(req) ? {} : { hidden: mongoose.trusted({ $ne: true }) }
-        const products = await productModel.find(filter).sort({ date: -1 })
+        if (isAdminRequest(req)) {
+            // Admin: every product, hidden ones and exact stock included, never cached
+            res.set("Cache-Control", "private, no-store")
+            const products = await productModel.find({}).sort({ date: -1 })
+            return res.json({ success: true, products })
+        }
+        const products = await cachedProductList(async () =>
+            (await productModel.find({ hidden: mongoose.trusted({ $ne: true }) }).sort({ date: -1 }).lean()).map(publicProduct)
+        )
+        // Browsers check back each time (cheap: unchanged lists get a 304)
+        res.set("Cache-Control", "no-cache")
+        res.vary("token")
         res.json({ success: true, products })
     } catch (error) {
         handleError(res, error)
@@ -245,10 +256,11 @@ const singleProduct = async (req, res) => {
     try {
         const productId = requireObjectId(req.body?.productId, "Product")
         const product = await productModel.findById(productId)
-        if (!product || (product.hidden && !isAdminRequest(req))) {
+        const admin = isAdminRequest(req)
+        if (!product || (product.hidden && !admin)) {
             throw new ValidationError("Product not found", 404)
         }
-        res.json({ success: true, product })
+        res.json({ success: true, product: admin ? product : publicProduct(product) })
     } catch (error) {
         handleError(res, error)
     }

@@ -24,6 +24,8 @@ export default [
       ...js.configs.recommended.rules,
       ...reactHooks.configs.recommended.rules,
       'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      // A value used before its line runs crashes the page (blank screen)
+      'no-use-before-define': ['error', { functions: false, classes: true, variables: false }],
       'react-refresh/only-export-components': [
         'warn',
         { allowConstantExport: true },
