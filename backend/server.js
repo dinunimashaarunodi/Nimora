@@ -18,7 +18,7 @@ import { emailEnabled, storeUrl, startEmailWorker } from "./utils/mailer.js"
 import { productPreview, sitemap } from "./controllers/seoController.js"
 import { ValidationError } from "./utils/validate.js"
 import { MAX_IMAGE_BYTES } from "./middleware/multer.js"
-import { DELIVERY_FEE, MAX_QUANTITY_PER_LINE, CATALOG, SIZES, ONE_SIZE, ONE_SIZE_CATEGORIES } from "./config/shop.js"
+import { DELIVERY_FEE, MAX_QUANTITY_PER_LINE, CATALOG, SIZES, ONE_SIZE, ONE_SIZE_CATEGORIES, DISTRICTS, COUNTRY } from "./config/shop.js"
 
 const requiredEnv = ["MONGODB_URI", "JWT_SECRET", "ADMIN_EMAIL", "ADMIN_PASSWORD", "CLOUDINARY_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_SECRET_KEY"]
 const missingEnv = requiredEnv.filter((key) => !process.env[key])
@@ -179,7 +179,9 @@ app.get("/api/config", (req, res) => {
         catalog: CATALOG,
         sizes: SIZES,
         oneSize: ONE_SIZE,
-        oneSizeCategories: ONE_SIZE_CATEGORIES
+        oneSizeCategories: ONE_SIZE_CATEGORIES,
+        districts: DISTRICTS,
+        country: COUNTRY
     })
 })
 

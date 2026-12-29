@@ -87,7 +87,7 @@ IDs like `S1` and `B2` point to findings in [SECURITY_AUDIT.md](SECURITY_AUDIT.m
 
 ## Phase 4 — Review 2 fixes (proposed 2026-12-29)
 
-Approved and done so far: group 1 (R1, R2, R32, R10) and group 2 (R22, R18, R3, R4, R5, R20) on 2026-12-29. The rest waits for the owner's approval.
+Approved and done so far: group 1 (R1, R2, R32, R10) group 2 (R22, R18, R3, R4, R5, R20) and group 3 (R23, R24, R26, R28) on 2026-12-29. The rest waits for the owner's approval.
 
 Details and IDs in [SECURITY_AUDIT.md → Review 2](SECURITY_AUDIT.md).
 
@@ -105,10 +105,10 @@ Details and IDs in [SECURITY_AUDIT.md → Review 2](SECURITY_AUDIT.md).
 - [x] R32 Safe-to-retry checkout (no duplicate orders)
 - [x] R18 Email outbox with retries
 - [x] R22 Database indexes
-- [ ] R23 + R24 Order status history, courier tracking number, readable order numbers
-- [ ] R26 "Show in store" switch for products
+- [x] R23 + R24 Order status history, courier tracking number, readable order numbers (link to a courier's tracking page once one is chosen)
+- [x] R26 "Show in store" switch for products
 - [ ] R27 Cart changes as single atomic updates
-- [ ] R28 Sri Lankan address form (districts)
+- [x] R28 Sri Lankan address form (districts)
 - [ ] R29 + R30 + R31 Faster, cacheable product API; public stock shown as "only X left"
 - [x] R20 Categories and sizes from one place (Clothes / Accessories, S–XL + One size)
 - [ ] R34 API reference (docs/API.md)

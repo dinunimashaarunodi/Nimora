@@ -26,6 +26,7 @@ const jwt = (await imp("node_modules/jsonwebtoken/index.js")).default
 await imp("config/db.js")
 const userModel = (await imp("models/userModel.js")).default
 const productModel = (await imp("models/productModel.js")).default
+const orderModel = (await imp("models/orderModel.js")).default
 const subscriberModel = (await imp("models/subscriberModel.js")).default
 const messageModel = (await imp("models/messageModel.js")).default
 const user = await imp("controllers/userController.js")
@@ -178,11 +179,12 @@ brevoStatus = 201
 
 // ---------- Order emails ----------
 const shirt = await productModel.create({ name: "Linen <Shirt>", description: "d", price: 2500, image: ["https://res.cloudinary.com/t/a.png"], category: "Men", subCategory: "Topwear", sizes: ["M"], bestseller: false, date: Date.now(), stock: { M: 5 } })
-const address = { firstName: "Dinu", lastName: "N", email: "buyer@x.com", street: "1 Main St", city: "Matara", state: "Southern", zipcode: "81000", country: "Sri Lanka", phone: "0764801658" }
+const address = { firstName: "Dinu", lastName: "N", email: "buyer@x.com", street: "1 Main St", city: "Matara", state: "Matara", zipcode: "81000", country: "Sri Lanka", phone: "0764801658" }
 r = await call(order.placeOrder, { userId, body: { address, items: [{ productId: String(shirt._id), size: "M", quantity: 2 }] } })
 ok(r, "place order")
 const orderId = String(r.body.orderId)
-const no = tpl.orderNumber(orderId)
+const no = tpl.orderNumber(await orderModel.findById(orderId))
+assert.match(no, /^NIM-\d{4,}$/, "readable number in emails")
 await flush()
 mail = lastTo("buyer@x.com")
 assert.match(mail.subject, new RegExp(`Order ${no} received`))

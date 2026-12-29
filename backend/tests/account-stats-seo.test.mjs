@@ -59,7 +59,7 @@ const auth = async (token) => {
 
 const u = await userModel.create({ name: "Dinu", email: "dinu@x.com", password: await bcrypt.hash("password1", 10) })
 const userId = String(u._id)
-const address = { firstName: "Dinu", lastName: "N", email: "dinu@x.com", street: "1 Main St", city: "Matara", state: "Southern", zipcode: "81000", country: "Sri Lanka", phone: "0764801658" }
+const address = { firstName: "Dinu", lastName: "N", email: "dinu@x.com", street: "1 Main St", city: "Matara", state: "Matara", zipcode: "81000", country: "Sri Lanka", phone: "0764801658" }
 
 // ---------- Profile ----------
 fails(await call(account.updateProfile, { userId, body: { name: "  " } }), 400, /Name is required/, "empty name")

@@ -2,8 +2,10 @@
 export const formatMoney = (value) =>
   Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-// Short, readable order number from the database ID, e.g. "#5F3A9C21"
-export const orderNumber = (id) => `#${String(id).slice(-8).toUpperCase()}`
+// The order's number, e.g. "NIM-1001". Orders made before numbers existed
+// show the end of their database ID instead, e.g. "#5F3A9C21".
+export const orderNumber = (order) =>
+  order?.orderNumber || `#${String(order?._id ?? order ?? '').slice(-8).toUpperCase()}`
 
 export const formatDate = (timestamp) =>
   new Date(timestamp).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })

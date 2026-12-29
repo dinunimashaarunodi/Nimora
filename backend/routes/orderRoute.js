@@ -1,5 +1,5 @@
 import express from "express"
-import { checkCouponForCart, placeOrder, userOrders, orderDetail, cancelOrder, allOrders, updateStatus } from "../controllers/orderController.js"
+import { checkCouponForCart, placeOrder, userOrders, orderDetail, cancelOrder, allOrders, updateStatus, updateTracking } from "../controllers/orderController.js"
 import authUser from "../middleware/auth.js"
 import adminAuth from "../middleware/adminAuth.js"
 import { getStats } from "../controllers/statsController.js"
@@ -9,6 +9,7 @@ const orderRouter = express.Router()
 // Admin
 orderRouter.get("/list", adminAuth, allOrders)
 orderRouter.post("/status", adminAuth, updateStatus)
+orderRouter.post("/tracking", adminAuth, updateTracking)
 orderRouter.get("/stats", adminAuth, getStats)
 
 // User

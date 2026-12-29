@@ -3,6 +3,7 @@
 // show HTML and because it helps keep emails out of spam.
 
 import { storeUrl } from "./mailer.js"
+import { displayOrderNumber } from "./orderNumber.js"
 
 const SHOP = "Nimora"
 const SHOP_PHONE = "076 480 1658"
@@ -14,7 +15,8 @@ const money = (amount) =>
     `Rs. ${Number(amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
 // Same short number the customer sees on the website, e.g. #1A2B3C4D
-export const orderNumber = (id) => (id ? `#${String(id).slice(-8).toUpperCase()}` : "")
+// NIM-1001 style, or #1A2B3C4D for orders made before numbers existed
+export const orderNumber = (orderOrId) => displayOrderNumber(orderOrId)
 
 const orderLink = (order) => `${storeUrl()}/orders/${order._id}`
 
@@ -91,7 +93,7 @@ export const passwordChangedTemplate = (name) => ({
 // ---------- Orders (customer) ----------
 
 export const orderPlacedTemplate = (order) => {
-    const no = orderNumber(order._id)
+    const no = orderNumber(order)
     const name = order.address?.firstName || "there"
     return {
         subject: `Order ${no} received – thank you!`,
@@ -116,7 +118,7 @@ const STATUS_MESSAGES = {
 export const NOTIFY_STATUSES = Object.keys(STATUS_MESSAGES)
 
 export const orderStatusTemplate = (order, status, cancelledBy) => {
-    const no = orderNumber(order._id)
+    const no = orderNumber(order)
     const name = order.address?.firstName || "there"
     let message = STATUS_MESSAGES[status]
     if (status === "Cancelled") {
@@ -124,11 +126,16 @@ export const orderStatusTemplate = (order, status, cancelledBy) => {
             ? "As you asked, your order has been cancelled. Nothing more is needed from you."
             : `Your order has been cancelled by ${SHOP}. If you didn't expect this, please call us on ${SHOP_PHONE}.`
     }
+    // Courier details once the parcel is with a courier
+    const tracking = status !== "Cancelled" && order.trackingNumber
+        ? `${order.courier ? `Courier: ${order.courier}. ` : ""}Tracking number: ${order.trackingNumber}`
+        : ""
     return {
         subject: `Order ${no}: ${status}`,
-        text: `Hi ${name},\n\n${message}\n\n${itemsText(order)}\n\nView your order: ${orderLink(order)}\n\nQuestions? Call ${SHOP_PHONE}.`,
+        text: `Hi ${name},\n\n${message}${tracking ? `\n${tracking}` : ""}\n\n${itemsText(order)}\n\nView your order: ${orderLink(order)}\n\nQuestions? Call ${SHOP_PHONE}.`,
         html: layout(`Order ${no}: ${status}`,
             p(`Hi ${escapeHtml(name)}, ${escapeHtml(message)}`) +
+            (tracking ? p(`<b>${escapeHtml(tracking)}</b>`) : "") +
             itemsTable(order) +
             button(orderLink(order), "View your order"))
     }
@@ -137,7 +144,7 @@ export const orderStatusTemplate = (order, status, cancelledBy) => {
 // ---------- Shop owner ----------
 
 export const newOrderOwnerTemplate = (order) => {
-    const no = orderNumber(order._id)
+    const no = orderNumber(order)
     const a = order.address || {}
     return {
         subject: `New order ${no} – ${money(order.amount)}`,
@@ -150,7 +157,7 @@ export const newOrderOwnerTemplate = (order) => {
 }
 
 export const customerCancelledOwnerTemplate = (order) => {
-    const no = orderNumber(order._id)
+    const no = orderNumber(order)
     const a = order.address || {}
     return {
         subject: `Order ${no} was cancelled by the customer`,

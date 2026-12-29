@@ -22,6 +22,14 @@ const orderDiscountSchema = new mongoose.Schema({
     amount: Number          // rupees taken off the items
 }, { _id: false })
 
+// One entry per status change, so the customer and admin can see when the
+// order was placed, packed, shipped and delivered.
+const statusEventSchema = new mongoose.Schema({
+    status: { type: String, required: true, enum: ORDER_STATUSES },
+    at: { type: Date, required: true },
+    by: { type: String, enum: ["customer", "admin"] }
+}, { _id: false })
+
 const addressSchema = new mongoose.Schema({
     firstName: String,
     lastName: String,
@@ -35,6 +43,8 @@ const addressSchema = new mongoose.Schema({
 }, { _id: false })
 
 const orderSchema = new mongoose.Schema({
+    // NIM-1001, NIM-1002… (orders from before have none: see utils/orderNumber.js)
+    orderNumber: { type: String },
     userId: { type: String, required: true, index: true },
     items: { type: [orderItemSchema], required: true },
     amount: { type: Number, required: true },        // what the customer pays
@@ -48,6 +58,10 @@ const orderSchema = new mongoose.Schema({
     date: { type: Number, required: true },
     cancelledAt: { type: Number },
     cancelledBy: { type: String, enum: ["customer", "admin"] },
+    statusHistory: { type: [statusEventSchema], default: [] },
+    // Set by the admin when the parcel is handed to a courier
+    courier: { type: String },
+    trackingNumber: { type: String },
     // Sent by the store once per checkout, so a retried request (connection
     // dropped after the order was saved) returns this order instead of
     // creating a second one. Unique per customer.
@@ -56,6 +70,7 @@ const orderSchema = new mongoose.Schema({
 
 // Admin order list and dashboard (newest first, by status), and a
 // customer's own orders, newest first.
+orderSchema.index({ orderNumber: 1 }, { unique: true, partialFilterExpression: { orderNumber: { $type: "string" } } })
 orderSchema.index({ date: -1 })
 orderSchema.index({ status: 1, date: -1 })
 orderSchema.index({ userId: 1, date: -1 })

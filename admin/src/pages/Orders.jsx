@@ -12,8 +12,48 @@ const statusOptions = [
   'Cancelled',
 ]
 
-// Same short number the customer sees on their order page.
-const orderNumber = (id = '') => `#${id.slice(-8).toUpperCase()}`
+// Same number the customer sees, e.g. NIM-1001. Orders from before numbers
+// existed show the end of their ID, e.g. #5F3A9C21.
+const orderNumber = (order) => order?.orderNumber || `#${String(order?._id || '').slice(-8).toUpperCase()}`
+
+const shortDateTime = (value) =>
+  new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+
+// Courier name and tracking number for one order. Shown to the customer on
+// their order page and in the "Shipped" email, so fill it in before marking
+// the order Shipped.
+const TrackingBox = ({ order, token, onSaved }) => {
+  const [courier, setCourier] = useState(order.courier || '')
+  const [trackingNumber, setTrackingNumber] = useState(order.trackingNumber || '')
+  const [saving, setSaving] = useState(false)
+  const changed = courier.trim() !== (order.courier || '') || trackingNumber.trim() !== (order.trackingNumber || '')
+
+  const save = async () => {
+    setSaving(true)
+    try {
+      const response = await axios.post(`${backendUrl}/api/order/tracking`, { orderId: order._id, courier, trackingNumber }, { headers: { token } })
+      toast.success(response.data.message)
+      onSaved()
+    } catch (error) {
+      toast.error(error?.response?.data?.message || error.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const input = 'w-full rounded border border-gray-300 px-2 py-1 text-xs outline-none focus:border-gray-500'
+  return (
+    <div className="mt-3 flex flex-col gap-1.5">
+      <input className={input} value={courier} onChange={(e) => setCourier(e.target.value)} maxLength={60} placeholder="Courier (e.g. Domex)" aria-label="Courier" />
+      <input className={input} value={trackingNumber} onChange={(e) => setTrackingNumber(e.target.value)} maxLength={60} placeholder="Tracking number" aria-label="Tracking number" />
+      {changed && (
+        <button type="button" onClick={save} disabled={saving} className="rounded bg-gray-800 px-2 py-1 text-xs text-white disabled:opacity-50">
+          {saving ? 'Saving…' : 'Save tracking'}
+        </button>
+      )}
+    </div>
+  )
+}
 
 const formatMoney = (amount) =>
   `${currency}${Number(amount || 0).toLocaleString('en-LK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -55,7 +95,7 @@ const Orders = ({ token }) => {
     if (
       status === 'Cancelled' &&
       !window.confirm(
-        `Cancel order ${orderNumber(order._id)}?\n\nThe items go back into stock and this can't be undone.`,
+        `Cancel order ${orderNumber(order)}?\n\nThe items go back into stock and this can't be undone.`,
       )
     ) {
       return
@@ -93,7 +133,8 @@ const Orders = ({ token }) => {
     if (!q) return true
     const a = order.address || {}
     const haystack = [
-      orderNumber(order._id),
+      orderNumber(order),
+      order.trackingNumber,
       order._id,
       a.firstName,
       a.lastName,
@@ -115,7 +156,7 @@ const Orders = ({ token }) => {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search name, phone, order #"
+          placeholder="Search name, phone, order no. or tracking no."
           className="w-full rounded border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500 sm:w-72"
         />
       </div>
@@ -155,7 +196,7 @@ const Orders = ({ token }) => {
             >
               <div className="flex flex-col gap-1 text-sm text-gray-700">
                 <p className="mb-1 flex items-center gap-2">
-                  <span className="font-semibold text-gray-800">{orderNumber(order._id)}</span>
+                  <span className="font-semibold text-gray-800">{orderNumber(order)}</span>
                   <span className={`rounded px-1.5 py-0.5 text-[11px] ${statusColour(order.status)}`}>
                     {order.status}
                   </span>
@@ -218,6 +259,17 @@ const Orders = ({ token }) => {
                       </option>
                     ))}
                   </select>
+                )}
+                {/* When each step happened */}
+                {order.statusHistory?.length > 0 && (
+                  <ul className="mt-2 text-[11px] text-gray-500">
+                    {order.statusHistory.map((event, i) => (
+                      <li key={i}>{event.status} · {shortDateTime(event.at)}</li>
+                    ))}
+                  </ul>
+                )}
+                {!cancelled && (
+                  <TrackingBox key={`${order._id}-${order.courier || ''}-${order.trackingNumber || ''}`} order={order} token={token} onSaved={fetchOrders} />
                 )}
               </div>
             </div>

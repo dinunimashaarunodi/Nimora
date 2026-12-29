@@ -32,6 +32,7 @@ const ProductForm = ({ token, product = null, onSaved }) => {
   const [sizes, setSizes] = useState(product?.sizes || [])
   const [stock, setStock] = useState(() => stockFields(product)) // { S: '4', M: '0' } as typed
   const [bestseller, setBestseller] = useState(!!product?.bestseller)
+  const [shown, setShown] = useState(!product?.hidden) // "Show in store"
   const [loading, setLoading] = useState(false)
 
   const fillFrom = (p) => {
@@ -44,6 +45,7 @@ const ProductForm = ({ token, product = null, onSaved }) => {
     setSizes(p?.sizes || [])
     setStock(stockFields(p))
     setBestseller(!!p?.bestseller)
+    setShown(!p?.hidden)
   }
 
   // Sizes offered by the shop, plus any old size this product still has
@@ -121,6 +123,7 @@ const ProductForm = ({ token, product = null, onSaved }) => {
       // difference, so items sold while the form was open stay sold.
       if (isEdit && product.stock) formData.append('stockBase', JSON.stringify(product.stock))
       formData.append('bestseller', bestseller ? 'true' : 'false')
+      formData.append('hidden', shown ? 'false' : 'true')
       imageSlots.forEach((key) => {
         if (images[key]) formData.append(key, images[key])
       })
@@ -266,6 +269,12 @@ const ProductForm = ({ token, product = null, onSaved }) => {
       <div className="flex items-center gap-2">
         <input id="bestseller" type="checkbox" checked={bestseller} onChange={() => setBestseller((prev) => !prev)} className="h-4 w-4" />
         <label htmlFor="bestseller" className="text-sm font-medium text-gray-600">Add to bestseller</label>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <input id="shown" type="checkbox" checked={shown} onChange={() => setShown((prev) => !prev)} className="h-4 w-4" />
+        <label htmlFor="shown" className="text-sm font-medium text-gray-600">Show in store</label>
+        {!shown && <span className="text-xs text-gray-500">Hidden: customers can't see or buy it. Stock and reviews are kept.</span>}
       </div>
 
       <button type="submit" disabled={loading || !config}

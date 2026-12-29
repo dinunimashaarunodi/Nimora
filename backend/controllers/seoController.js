@@ -7,6 +7,7 @@
 //
 // Both are public and read-only.
 
+import mongoose from "mongoose"
 import productModel from "../models/productModel.js"
 import { storeUrl } from "../utils/mailer.js"
 import { publicIdFromUrl } from "../utils/productImages.js"
@@ -57,7 +58,7 @@ const productPreview = async (req, res) => {
     const store = storeUrl()
     const id = String(req.params.id || "")
     const product = OBJECT_ID.test(id)
-        ? await productModel.findById(id).select("name description price image").lean().catch(() => null)
+        ? await productModel.findOne({ _id: id, hidden: mongoose.trusted({ $ne: true }) }).select("name description price image").lean().catch(() => null)
         : null
 
     res.set("Cache-Control", "public, max-age=3600")
@@ -84,7 +85,7 @@ const productPreview = async (req, res) => {
 const sitemap = async (req, res, next) => {
     try {
         const store = storeUrl()
-        const products = await productModel.find({}).select("_id date").sort({ date: -1 }).limit(45000).lean()
+        const products = await productModel.find({ hidden: mongoose.trusted({ $ne: true }) }).select("_id date").sort({ date: -1 }).limit(45000).lean()
         const pages = ["/", "/collection", "/about", "/contact"].map((path) => `  <url><loc>${escapeXml(store + path)}</loc></url>`)
         const productPages = products.map((p) => {
             const lastmod = p.date ? `<lastmod>${new Date(p.date).toISOString().slice(0, 10)}</lastmod>` : ""

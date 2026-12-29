@@ -16,4 +16,16 @@ const adminAuth = async (req, res, next) => {
     }
 }
 
+// For public routes that show more to the admin (e.g. hidden products):
+// true when the request carries a valid admin token. Never refuses.
+export const isAdminRequest = (req) => {
+    const { token } = req.headers || {}
+    if (!token || typeof token !== "string") return false
+    try {
+        return jwt.verify(token, process.env.JWT_SECRET, { algorithms: ["HS256"] }).role === "admin"
+    } catch {
+        return false
+    }
+}
+
 export default adminAuth

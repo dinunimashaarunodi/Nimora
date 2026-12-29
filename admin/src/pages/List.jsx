@@ -20,7 +20,7 @@ const List = ({ token }) => {
   const fetchList = async () => {
     setLoading(true)
     try {
-      const response = await axios.get(`${backendUrl}/api/product/list`)
+      const response = await axios.get(`${backendUrl}/api/product/list`, { headers: { token } }) // admin: hidden products too
       if (response.data.success) {
         setList(response.data.products)
       } else {
@@ -33,8 +33,18 @@ const List = ({ token }) => {
     }
   }
 
+  const setHidden = async (item, hidden) => {
+    try {
+      const response = await axios.post(`${backendUrl}/api/product/visibility`, { id: item._id, hidden }, { headers: { token } })
+      toast.success(response.data.message)
+      fetchList()
+    } catch (error) {
+      toast.error(error?.response?.data?.message || error.message)
+    }
+  }
+
   const removeProduct = async (item) => {
-    if (!window.confirm(`Delete "${item.name}"? This can't be undone.`)) return
+    if (!window.confirm(`Delete "${item.name}"? This can't be undone, and its reviews are deleted too.\n\nTo take it off the store for a while, use "Hide" instead.`)) return
     try {
       const response = await axios.post(`${backendUrl}/api/product/remove`, { id: item._id }, { headers: { token } })
       if (response.data.success) {
@@ -91,13 +101,14 @@ const List = ({ token }) => {
               const stock = stockSummary(item)
               const soldOut = stock && stock.every((s) => s.count === 0)
               return (
-                <tr key={item._id} className="border-b border-gray-100 last:border-0">
+                <tr key={item._id} className={`border-b border-gray-100 last:border-0 ${item.hidden ? 'bg-gray-50' : ''}`}>
                   <td className="px-4 py-3">
                     <img src={productImage(item.image?.[0], 150)} loading="lazy" alt={item.name} className="h-12 w-12 rounded object-cover" />
                   </td>
                   <td className="px-4 py-3 text-gray-800">
                     {item.name}
                     {item.bestseller && <span className="ml-2 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-700">Bestseller</span>}
+                    {item.hidden && <span className="ml-2 rounded bg-gray-200 px-1.5 py-0.5 text-[10px] text-gray-700" title="Not shown in the store">Hidden</span>}
                   </td>
                   <td className="px-4 py-3 text-gray-600">{item.category} · {item.subCategory}</td>
                   <td className="px-4 py-3 text-gray-600">{currency}{item.price}</td>
@@ -112,6 +123,11 @@ const List = ({ token }) => {
                   </td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
                     <Link to={`/edit/${item._id}`} className="mr-2 rounded px-2 py-1 text-gray-600 transition hover:bg-gray-100">Edit</Link>
+                    <button onClick={() => setHidden(item, !item.hidden)}
+                      className="mr-2 rounded px-2 py-1 text-gray-600 transition hover:bg-gray-100"
+                      title={item.hidden ? 'Show it in the store again' : 'Take it off the store without deleting it'}>
+                      {item.hidden ? 'Show' : 'Hide'}
+                    </button>
                     <button onClick={() => removeProduct(item)}
                       className="rounded px-2 py-1 text-gray-400 transition hover:bg-red-50 hover:text-red-600" title="Delete product">
                       Delete

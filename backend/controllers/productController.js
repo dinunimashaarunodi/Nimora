@@ -2,6 +2,7 @@ import fs from "fs"
 import mongoose from "mongoose"
 import { v2 as cloudinary } from "cloudinary"
 import productModel from "../models/productModel.js"
+import { isAdminRequest } from "../middleware/adminAuth.js"
 import reviewModel from "../models/reviewModel.js"
 import { deleteUnusedImages } from "../utils/productImages.js"
 import { CATALOG, CATEGORIES, SIZES, ONE_SIZE, MAX_PRODUCT_PRICE, MAX_STOCK } from "../config/shop.js"
@@ -112,7 +113,9 @@ const parseProductFields = (body) => {
         subCategory: requireOneOf(body.subCategory, "Sub category", CATALOG[category]),
         sizes,
         stock: parseStock(body.stock, sizes),
-        bestseller: body.bestseller === "true"
+        bestseller: body.bestseller === "true",
+        // Older admin versions don't send it: undefined = leave as it is
+        hidden: body.hidden === undefined ? undefined : body.hidden === "true"
     }
 }
 
@@ -146,6 +149,7 @@ const addProduct = async (req, res) => {
 
         await productModel.create({
             ...fields,
+            hidden: fields.hidden === true,
             image: imagesUrl,
             date: Date.now()
         })
@@ -186,6 +190,7 @@ const updateProduct = async (req, res) => {
         }
 
         const { stock: newStock, ...otherFields } = fields
+        if (otherFields.hidden === undefined) delete otherFields.hidden
         const update = { $set: { ...otherFields, image: images } }
         let lowered = []
         if (newStock !== undefined) {
@@ -224,9 +229,11 @@ const updateProduct = async (req, res) => {
 }
 
 // GET /api/product/list
+// The store gets only products shown in the store; the admin gets all.
 const listProducts = async (req, res) => {
     try {
-        const products = await productModel.find({})
+        const filter = isAdminRequest(req) ? {} : { hidden: mongoose.trusted({ $ne: true }) }
+        const products = await productModel.find(filter).sort({ date: -1 })
         res.json({ success: true, products })
     } catch (error) {
         handleError(res, error)
@@ -238,7 +245,7 @@ const singleProduct = async (req, res) => {
     try {
         const productId = requireObjectId(req.body?.productId, "Product")
         const product = await productModel.findById(productId)
-        if (!product) {
+        if (!product || (product.hidden && !isAdminRequest(req))) {
             throw new ValidationError("Product not found", 404)
         }
         res.json({ success: true, product })
@@ -272,4 +279,19 @@ const removeProduct = async (req, res) => {
     }
 }
 
-export { addProduct, updateProduct, listProducts, singleProduct, removeProduct }
+// POST /api/product/visibility  { id, hidden }  (admin)
+// Hide a product from the store without deleting it (its reviews, stock and
+// past orders stay), or show it again.
+const setVisibility = async (req, res) => {
+    try {
+        const id = requireObjectId(req.body?.id, "Product")
+        if (typeof req.body?.hidden !== "boolean") throw new ValidationError("hidden must be true or false")
+        const product = await productModel.findByIdAndUpdate(id, { hidden: req.body.hidden })
+        if (!product) throw new ValidationError("Product not found", 404)
+        res.json({ success: true, message: req.body.hidden ? "Hidden from the store" : "Shown in the store" })
+    } catch (error) {
+        handleError(res, error)
+    }
+}
+
+export { addProduct, updateProduct, listProducts, singleProduct, removeProduct, setVisibility }

@@ -60,6 +60,8 @@ The live store runs on Render's free plan, so the first visit can take up to a m
 - Email outbox with automatic retries, and daily caps so bots can't use up the email allowance
 - Login limits per account (customers sharing a mobile network address don't block each other)
 - Images served at the size shown, in WebP/AVIF, via Cloudinary
+- Readable order numbers (NIM-1001), order history with dates, courier tracking numbers
+- Hide products from the store without deleting them; Sri Lankan address form (25 districts)
 - Upload limits (5 MB, images only) and cleanup of unused Cloudinary images
 - A written [security audit](docs/SECURITY_AUDIT.md) with each finding and its fix
 

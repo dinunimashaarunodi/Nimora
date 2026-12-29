@@ -48,7 +48,7 @@ const fails = (res, code, re, msg) => {
   assert.equal(res.code, code, `${msg}: expected ${code}, got ${res.code} ${JSON.stringify(res.body)}`)
   if (re) assert.match(res.body.message, re, msg)
 }
-const address = { firstName: "A", lastName: "B", email: "a@b.com", street: "1 Main St", city: "Matara", state: "Southern", zipcode: "81000", country: "Sri Lanka", phone: "0764801658" }
+const address = { firstName: "A", lastName: "B", email: "a@b.com", street: "1 Main St", city: "Matara", state: "Matara", zipcode: "81000", country: "Sri Lanka", phone: "0764801658" }
 const stockOf = async (id, size) => (await productModel.findById(id)).stock?.get(size)
 
 // ---------- Add product with stock ----------

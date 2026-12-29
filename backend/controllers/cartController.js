@@ -17,7 +17,7 @@ const findUser = async (userId) => {
 // This also guarantees cart keys are only real product IDs and sizes.
 const findProductWithSize = async (itemId, size) => {
     const product = await productModel.findById(itemId)
-    if (!product) throw new ValidationError("Product not found", 404)
+    if (!product || product.hidden) throw new ValidationError("This product is no longer available", 404)
     if (!product.sizes.includes(size)) {
         throw new ValidationError(`Size ${size} is not available for this product`)
     }
@@ -120,7 +120,7 @@ const mergeCart = async (req, res) => {
         for (const itemId of validIds) {
             const product = productsById.get(itemId)
             const sizes = guestCart[itemId]
-            if (!product || sizes === null || typeof sizes !== "object") continue
+            if (!product || product.hidden || sizes === null || typeof sizes !== "object") continue
 
             for (const [size, quantity] of Object.entries(sizes)) {
                 if (!product.sizes.includes(size) || !Number.isInteger(quantity) || quantity < 1) continue

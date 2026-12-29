@@ -39,7 +39,7 @@ const fails = (res, code, re, msg) => {
   if (re) assert.match(res.body.message, re, msg)
 }
 
-const address = { firstName: "A", lastName: "B", email: "a@b.com", street: "1 Main St", city: "Matara", state: "Southern", zipcode: "81000", country: "Sri Lanka", phone: "0764801658" }
+const address = { firstName: "A", lastName: "B", email: "a@b.com", street: "1 Main St", city: "Matara", state: "Matara", zipcode: "81000", country: "Sri Lanka", phone: "0764801658" }
 const mkUser = async (name) => String((await userModel.create({ name, email: `${name.replace(/\s/g, "").toLowerCase()}@x.com`, password: "h" }))._id)
 const u1 = await mkUser("Dinu Nimasha"), u2 = await mkUser("Kasun"), u3 = await mkUser("Third")
 const dress = await productModel.create({ name: "Dress", description: "d", price: 2000, image: ["i"], category: "Women", subCategory: "Topwear", sizes: ["M"], bestseller: false, date: Date.now(), stock: { M: 50 } })

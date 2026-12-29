@@ -67,7 +67,7 @@ const Orders = () => {
               className='block border p-4 sm:p-5 text-gray-700 hover:border-gray-400 transition-colors'>
               <div className='flex flex-wrap items-center justify-between gap-2'>
                 <div className='text-sm'>
-                  <span className='font-medium text-gray-900'>Order {orderNumber(order._id)}</span>
+                  <span className='font-medium text-gray-900'>Order {orderNumber(order)}</span>
                   <span className='text-gray-400'> · {formatDate(order.date)}</span>
                 </div>
                 <span className={`text-xs font-medium px-2 py-1 rounded ${statusStyle(order.status)}`}>{order.status}</span>

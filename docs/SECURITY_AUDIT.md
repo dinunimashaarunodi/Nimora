@@ -128,12 +128,12 @@ Proposed fixes; each waits for the owner's approval before work starts. IDs R1, 
 | R20 | Architecture | Categories, sub-categories and sizes are written in code in three places (backend, admin, store); "Winterwear" and S–XXL only may not fit the shop | ✅ one catalog in backend/config/shop.js, served by /api/config (2026-12-29) |
 | R21 | Architecture | No API version: the store and admin must always be deployed together with the backend | ⬜ low (rule: one push to `main`) |
 | R22 | Database | Missing indexes for orders by date and status, and products by date/category: every admin order list and dashboard reads every order | ✅ (2026-12-29) |
-| R23 | Database | Orders keep no status history (only the cancel time) and have no courier / tracking number | ⬜ |
-| R24 | Database | Order numbers are random 8-character codes (#6F3A9C1B), hard to read over the phone | ⬜ |
+| R23 | Database | Orders keep no status history (only the cancel time) and have no courier / tracking number | ✅ status history + courier/tracking fields (2026-12-29) |
+| R24 | Database | Order numbers are random 8-character codes (#6F3A9C1B), hard to read over the phone | ✅ NIM-1001… (2026-12-29) |
 | R25 | Database | Mixed data types: dates stored as numbers in orders/products but as dates elsewhere; IDs stored as text in orders/reviews | ⬜ leave for now (needs a migration) |
-| R26 | Database | Products can't be hidden, only deleted (which also deletes their reviews) | ⬜ |
+| R26 | Database | Products can't be hidden, only deleted (which also deletes their reviews) | ✅ hide/show (2026-12-29) |
 | R27 | Database | The cart is rewritten whole on every change (cause of the double-tap issue in R16) | ⬜ |
-| R28 | Database | Address fields are US-style (state, zipcode, country) instead of Sri Lankan districts | ⬜ |
+| R28 | Database | Address fields are US-style (state, zipcode, country) instead of Sri Lankan districts | ✅ 25 districts, optional postal code (2026-12-29) |
 | R29 | API | Several reads use POST (product/single, cart/get, order/userorders, order/detail, review/mine), so browsers and CDNs can't cache them | ⬜ |
 | R30 | API | No caching on the product list: every visit goes Render → Mumbai database | ⬜ |
 | R31 | API | The public product list returns every product at once, with exact stock numbers for every size | ⬜ |

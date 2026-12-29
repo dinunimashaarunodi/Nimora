@@ -1,5 +1,5 @@
 import express from "express"
-import { addProduct, updateProduct, listProducts, singleProduct, removeProduct } from "../controllers/productController.js"
+import { addProduct, updateProduct, listProducts, singleProduct, removeProduct, setVisibility } from "../controllers/productController.js"
 import upload from "../middleware/multer.js"
 import adminAuth from "../middleware/adminAuth.js"
 
@@ -28,6 +28,7 @@ productRouter.post(
     updateProduct
 )
 productRouter.post("/remove", adminAuth, removeProduct)
+productRouter.post("/visibility", adminAuth, setVisibility)
 productRouter.post("/single", singleProduct)
 productRouter.get("/list", listProducts)
 

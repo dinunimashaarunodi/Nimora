@@ -5,6 +5,22 @@ IDs (`S1`, `B2`, …) refer to [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
 
 ---
 
+## 2026-12-29 — Phase 4, group 3: order numbers, order history and tracking, hiding products, Sri Lankan addresses
+
+Approved by the owner (R23, R24, R26, R28 in [SECURITY_AUDIT.md](SECURITY_AUDIT.md)).
+
+- **R24 — Readable order numbers:** new orders are numbered **NIM-1001, NIM-1002…** (an atomic counter, `models/counterModel.js`, so two orders never share a number). Used in the store, the admin (also searchable) and every email. Orders from before keep their short code (e.g. #5F3A9C21).
+- **R23 — Order history and tracking:**
+  - Every order records each step with its date and who made it (`statusHistory`): placed, packing, shipped, out for delivery, delivered or cancelled. Choosing the same status twice doesn't repeat a step.
+  - The customer's order page shows the date under each step; the admin order list shows each step with its time.
+  - New **Courier** and **Tracking number** boxes on each order in the admin (`POST /api/order/tracking`). The customer sees them on their order page, and they are included in the "Shipped" and later emails. Tip: fill them in before choosing "Shipped". (No courier is chosen yet; when one is, the number can link to their tracking page.)
+- **R26 — "Show in store" switch:** products can be hidden instead of deleted (admin → List Items → **Hide**/**Show**, or the "Show in store" box on the product form). A hidden product isn't listed, can't be opened, added to a cart or bought, and is left out of the sitemap and link previews; its stock, reviews and past orders stay. The admin still sees it (marked "Hidden"). Deleting now suggests hiding instead.
+- **R28 — Sri Lankan address form:** checkout asks for the **district** (a list of all 25) instead of "State", the **postal code is optional** (5 digits if given), and the country is always Sri Lanka. The server checks the same rules, also for saved addresses. Older saved addresses with a province or other text ask the customer to choose the district.
+- **Also fixed:** the home page's "Latest collection" showed the 10 *oldest* products; products now come newest first.
+- **Tests:** new `tests/orders-catalog.test.mjs` (numbers, including 10 orders at once; history; tracking; hidden products everywhere; addresses). All 8 test files pass; store and admin build.
+
+---
+
 ## 2026-12-29 — Phase 4, group 2: indexes, email outbox, faster images, login limits, new catalog
 
 Approved by the owner (R22, R18, R3, R4, R5, R20 in [SECURITY_AUDIT.md](SECURITY_AUDIT.md)).

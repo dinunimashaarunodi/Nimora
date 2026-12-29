@@ -12,6 +12,7 @@ await imp("config/db.js") // sets sanitizeFilter
 const productModel = (await imp("models/productModel.js")).default
 const orderModel = (await imp("models/orderModel.js")).default
 const userModel = (await imp("models/userModel.js")).default
+const counterModel = (await imp("models/counterModel.js")).default
 const order = await imp("controllers/orderController.js")
 const cart = await imp("controllers/cartController.js")
 const user = await imp("controllers/userController.js")
@@ -29,13 +30,15 @@ productModel.findById = async (id) => products[id] || null
 orderModel.create = async (doc) => { created = doc; await new orderModel(doc).validate(); return doc }
 userModel.findByIdAndUpdate = async (id, upd) => { cartSaved = upd.cartData; return {} }
 userModel.findById = async () => ({ cartData: { [P1]: { S: 19 } } })
+let orderSeq = 0
+counterModel.findOneAndUpdate = async () => ({ _id: "order", seq: ++orderSeq })
 
 const call = async (fn, body, extra = {}) => {
   const res = { code: 200, body: null, status(c) { this.code = c; return this }, json(b) { this.body = b; return this } }
   await fn({ body, userId: U, ...extra }, res)
   return res
 }
-const address = { firstName: "A", lastName: "B", email: "X@Y.com", street: "1 St", city: "C", state: "S", zipcode: "100", country: "LK", phone: "+94 77 123 4567" }
+const address = { firstName: "A", lastName: "B", email: "X@Y.com", street: "1 St", city: "C", state: "Colombo", zipcode: "", country: "LK", phone: "+94 77 123 4567" }
 
 // S1: amount from client ignored, total computed from DB
 let r = await call(order.placeOrder, { amount: 1, items: [{ productId: P1, size: "M", quantity: 2 }, { productId: P2, size: "L", quantity: 3 }], address })
@@ -45,6 +48,9 @@ assert.equal(r.body.amount, 609.97)
 assert.deepEqual(created.items[0], { productId: P1, name: "Tee", price: 100, image: ["i1"], size: "M", quantity: 2, stockDeducted: false })
 assert.equal(created.address.email, "x@y.com")
 assert.equal(created.userId, U)
+assert.equal(created.orderNumber, "NIM-1001", "readable order number")
+assert.equal(created.address.country, "Sri Lanka", "country always Sri Lanka")
+assert.equal(created.statusHistory[0].status, "Order Placed")
 // $in survived sanitizeFilter because of mongoose.trusted
 assert.deepEqual(mongoose.sanitizeFilter(lastFilter)._id.$in, [P1, P2])
 

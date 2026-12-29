@@ -10,6 +10,7 @@ import {
 import { isStockTracked, stockFor, notEnoughStockMessage, reserveStock, releaseStock } from "../utils/stock.js"
 import { sendEmailInBackground, ownerEmail } from "../utils/mailer.js"
 import { parseAddress } from "../utils/address.js"
+import { nextOrderNumber } from "../utils/orderNumber.js"
 import { rememberAddress } from "./accountController.js"
 import { checkCoupon, claimCouponUse, releaseCouponUse, describeCoupon } from "../utils/coupons.js"
 import {
@@ -60,7 +61,7 @@ const priceItems = async (requested) => {
     let subtotal = 0
     const items = requested.map((line) => {
         const product = productsById.get(line.productId)
-        if (!product) {
+        if (!product || product.hidden) {
             throw new ValidationError("An item in your cart is no longer available. Please review your cart.")
         }
         if (!product.sizes.includes(line.size)) {
@@ -159,7 +160,9 @@ const placeOrder = async (req, res) => {
             throw error
         }
         try {
+            const orderNumber = await nextOrderNumber()
             order = await orderModel.create({
+                orderNumber,
                 userId,
                 items,
                 address,
@@ -170,7 +173,8 @@ const placeOrder = async (req, res) => {
                 paymentMethod: "COD",
                 payment: false,
                 date: Date.now(),
-                requestId
+                requestId,
+                statusHistory: [{ status: "Order Placed", at: new Date(), by: "customer" }]
             })
         } catch (error) {
             await releaseStock(items)
@@ -226,10 +230,10 @@ const orderDetail = async (req, res) => {
 // Marks the order Cancelled (only once) and returns its stock.
 // Returns null if no order matched the filter.
 const cancelMatchingOrder = async (filter, cancelledBy) => {
-    const order = await orderModel.findOneAndUpdate(
-        filter,
-        { status: "Cancelled", cancelledAt: Date.now(), cancelledBy }
-    )
+    const order = await orderModel.findOneAndUpdate(filter, {
+        $set: { status: "Cancelled", cancelledAt: Date.now(), cancelledBy },
+        $push: { statusHistory: { status: "Cancelled", at: new Date(), by: cancelledBy } }
+    })
     if (order) {
         await releaseStock(order.items)
         await releaseCouponUse(order.discount?.code)
@@ -279,16 +283,22 @@ const updateStatus = async (req, res) => {
     try {
         const orderId = requireObjectId(req.body?.orderId, "Order")
         const status = requireOneOf(req.body?.status, "Status", ORDER_STATUSES)
-        const notCancelled = { _id: orderId, status: mongoose.trusted({ $ne: "Cancelled" }) }
+        // Not cancelled, and not already at this status (so the history
+        // never repeats the same step)
+        const changeable = { _id: orderId, status: mongoose.trusted({ $nin: ["Cancelled", status] }) }
 
         const order = status === "Cancelled"
-            ? await cancelMatchingOrder(notCancelled, "admin")
-            : await orderModel.findOneAndUpdate(notCancelled, { status })
+            ? await cancelMatchingOrder(changeable, "admin")
+            : await orderModel.findOneAndUpdate(changeable, {
+                $set: { status },
+                $push: { statusHistory: { status, at: new Date(), by: "admin" } }
+            })
 
         if (!order) {
             const exists = await orderModel.findById(orderId)
             if (!exists) throw new ValidationError("Order not found", 404)
-            throw new ValidationError("Cancelled orders can't be changed", 409)
+            if (exists.status === "Cancelled") throw new ValidationError("Cancelled orders can't be changed", 409)
+            return res.json({ success: true, message: "Status updated" }) // already at this status
         }
         // order is the version from before the update
         if (order.status !== status && NOTIFY_STATUSES.includes(status)) {
@@ -300,4 +310,34 @@ const updateStatus = async (req, res) => {
     }
 }
 
-export { checkCouponForCart, placeOrder, userOrders, orderDetail, cancelOrder, allOrders, updateStatus }
+// POST /api/order/tracking  { orderId, courier, trackingNumber }  (admin)
+// Empty values clear them. Shown to the customer on their order page and
+// in the "Shipped" email.
+const optionalText = (value, field, max) => {
+    if (value === undefined || value === null || value === "") return ""
+    if (typeof value !== "string") throw new ValidationError(`${field} is invalid`)
+    const text = value.trim()
+    if (text.length > max) throw new ValidationError(`${field} must be at most ${max} characters`)
+    return text
+}
+const updateTracking = async (req, res) => {
+    try {
+        const orderId = requireObjectId(req.body?.orderId, "Order")
+        const courier = optionalText(req.body?.courier, "Courier", 60)
+        const trackingNumber = optionalText(req.body?.trackingNumber, "Tracking number", 60)
+        const update = {}
+        const unset = {}
+        if (courier) update.courier = courier; else unset.courier = 1
+        if (trackingNumber) update.trackingNumber = trackingNumber; else unset.trackingNumber = 1
+        const changes = {}
+        if (Object.keys(update).length) changes.$set = update
+        if (Object.keys(unset).length) changes.$unset = unset
+        const order = await orderModel.findOneAndUpdate({ _id: orderId }, changes)
+        if (!order) throw new ValidationError("Order not found", 404)
+        res.json({ success: true, message: "Tracking details saved" })
+    } catch (error) {
+        handleError(res, error)
+    }
+}
+
+export { checkCouponForCart, placeOrder, userOrders, orderDetail, cancelOrder, allOrders, updateStatus, updateTracking }
