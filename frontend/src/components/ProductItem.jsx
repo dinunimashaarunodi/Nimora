@@ -3,6 +3,7 @@ import { ShopContext } from '../context/ShopContext'
 import { isSoldOut } from '../utils/stock'
 import {Link} from 'react-router-dom'
 import WishlistButton from './WishlistButton'
+import { productImage } from '../utils/image'
 
 const ProductItem = ({id,image,name,price}) => {
 
@@ -12,7 +13,7 @@ const ProductItem = ({id,image,name,price}) => {
   return (
     <Link className='text-gray-700 cursor-pointer' to={`/product/${id}`}>
         <div className='overflow-hidden relative'>
-            <img  className={`hover:scale-110 transition ease-in-out ${soldOut ? 'opacity-60' : ''}`} src={image[0]} alt={name}/>
+            <img  className={`hover:scale-110 transition ease-in-out ${soldOut ? 'opacity-60' : ''}`} src={productImage(image[0], 600)} loading='lazy' decoding='async' alt={name}/>
             <WishlistButton productId={id} />
             {soldOut && <span className='absolute top-2 left-2 bg-white/90 text-gray-800 text-[10px] sm:text-xs font-semibold px-2 py-1'>SOLD OUT</span>}
         </div>

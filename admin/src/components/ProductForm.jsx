@@ -2,8 +2,9 @@ import { useState } from 'react'
 import axios from 'axios'
 import { toast } from 'react-toastify'
 import { backendUrl } from '../config'
+import { productImage } from '../utils/image'
+import useShopConfig from '../utils/useShopConfig'
 
-const sizeOptions = ['S', 'M', 'L', 'XL', 'XXL']
 const imageSlots = ['image1', 'image2', 'image3', 'image4']
 const emptyImages = { image1: null, image2: null, image3: null, image4: null }
 const MAX_STOCK = 100000
@@ -16,13 +17,17 @@ const stockFields = (p) =>
 // onSaved runs after a successful save.
 const ProductForm = ({ token, product = null, onSaved }) => {
   const isEdit = !!product
+  // Categories and sizes come from the backend (backend/config/shop.js)
+  const { config, error: configError } = useShopConfig()
+  const catalog = config?.catalog || {}
+  const oneSize = config?.oneSize || 'One size'
   // The edit page renders this form only once the product has loaded,
   // so the starting values can come straight from it.
   const [images, setImages] = useState(emptyImages)
   const [name, setName] = useState(product?.name || '')
   const [description, setDescription] = useState(product?.description || '')
-  const [category, setCategory] = useState(product?.category || 'Men')
-  const [subCategory, setSubCategory] = useState(product?.subCategory || 'Topwear')
+  const [category, setCategory] = useState(product?.category || '')
+  const [subCategory, setSubCategory] = useState(product?.subCategory || '')
   const [price, setPrice] = useState(product ? String(product.price) : '')
   const [sizes, setSizes] = useState(product?.sizes || [])
   const [stock, setStock] = useState(() => stockFields(product)) // { S: '4', M: '0' } as typed
@@ -33,20 +38,42 @@ const ProductForm = ({ token, product = null, onSaved }) => {
     setImages(emptyImages)
     setName(p?.name || '')
     setDescription(p?.description || '')
-    setCategory(p?.category || 'Men')
-    setSubCategory(p?.subCategory || 'Topwear')
+    setCategory(p?.category || '')
+    setSubCategory(p?.subCategory || '')
     setPrice(p ? String(p.price) : '')
     setSizes(p?.sizes || [])
     setStock(stockFields(p))
     setBestseller(!!p?.bestseller)
   }
 
+  // Sizes offered by the shop, plus any old size this product still has
+  // (e.g. XXL from before), so it can be seen and removed.
+  const shopSizes = config?.sizes || []
+  const sizeOptions = [...shopSizes, ...sizes.filter((s) => !shopSizes.includes(s))]
+  const oldSizes = sizes.filter((s) => config && !shopSizes.includes(s))
+
+  // A category from before the catalog changed (e.g. "Men")
+  const oldCategory = config && category && !catalog[category] ? category : ''
+  const subOptions = catalog[category] || []
+
+  const chooseCategory = (value) => {
+    setCategory(value)
+    setSubCategory(catalog[value]?.[0] || '')
+    // Accessories usually come in one size: pick it if no size is chosen yet
+    if (config?.oneSizeCategories?.includes(value) && sizes.length === 0) {
+      setSizes([oneSize])
+      setStock((prev) => ({ ...prev, [oneSize]: prev[oneSize] ?? '' }))
+    }
+  }
+
   const toggleSize = (size) => {
     if (sizes.includes(size)) {
       setSizes((prev) => prev.filter((s) => s !== size))
     } else {
-      // Keep S → XXL order
-      setSizes((prev) => sizeOptions.filter((s) => s === size || prev.includes(s)))
+      // "One size" is never combined with other sizes
+      setSizes((prev) => size === oneSize
+        ? [oneSize]
+        : sizeOptions.filter((s) => s === size || (prev.includes(s) && s !== oneSize)))
       setStock((prev) => ({ ...prev, [size]: prev[size] ?? '' }))
     }
   }
@@ -56,6 +83,10 @@ const ProductForm = ({ token, product = null, onSaved }) => {
   const onSubmitHandler = async (e) => {
     e.preventDefault()
 
+    if (!catalog[category] || !catalog[category].includes(subCategory)) {
+      toast.error('Please choose a category and sub category')
+      return
+    }
     if (sizes.length === 0) {
       toast.error('Please select at least one size')
       return
@@ -86,6 +117,9 @@ const ProductForm = ({ token, product = null, onSaved }) => {
       formData.append('subCategory', subCategory)
       formData.append('sizes', JSON.stringify(sizes))
       formData.append('stock', JSON.stringify(stockNumbers))
+      // The stock when this form was opened. The server applies only the
+      // difference, so items sold while the form was open stay sold.
+      if (isEdit && product.stock) formData.append('stockBase', JSON.stringify(product.stock))
       formData.append('bestseller', bestseller ? 'true' : 'false')
       imageSlots.forEach((key) => {
         if (images[key]) formData.append(key, images[key])
@@ -126,7 +160,7 @@ const ProductForm = ({ token, product = null, onSaved }) => {
                 className="relative flex h-24 w-24 cursor-pointer items-center justify-center overflow-hidden rounded border border-dashed border-gray-300 bg-white hover:border-gray-500"
               >
                 {preview ? (
-                  <img src={preview} alt={key} className="h-full w-full object-cover" />
+                  <img src={productImage(preview, 300)} alt={key} className="h-full w-full object-cover" />
                 ) : (
                   <span className="text-2xl text-gray-300">+</span>
                 )}
@@ -161,23 +195,29 @@ const ProductForm = ({ token, product = null, onSaved }) => {
           className="max-w-md rounded border border-gray-300 px-3 py-2 outline-none focus:border-gray-500" />
       </div>
 
+      {configError && <p className="text-sm text-red-600">{configError}</p>}
+      {oldCategory && (
+        <p className="max-w-md rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          This product is in the old category "{oldCategory}{product?.subCategory ? ` / ${product.subCategory}` : ''}". Choose a new category and sub category before saving.
+        </p>
+      )}
       <div className="flex flex-wrap gap-4">
         <div className="flex flex-col gap-1">
           <label className="text-sm font-medium text-gray-600" htmlFor="category">Category</label>
-          <select id="category" value={category} onChange={(e) => setCategory(e.target.value)}
+          <select id="category" value={catalog[category] ? category : ''} onChange={(e) => chooseCategory(e.target.value)}
+            disabled={!config}
             className="rounded border border-gray-300 px-3 py-2 outline-none focus:border-gray-500">
-            <option value="Men">Men</option>
-            <option value="Women">Women</option>
-            <option value="Kids">Kids</option>
+            <option value="" disabled>{config ? 'Choose…' : 'Loading…'}</option>
+            {Object.keys(catalog).map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
         <div className="flex flex-col gap-1">
           <label className="text-sm font-medium text-gray-600" htmlFor="subCategory">Sub Category</label>
-          <select id="subCategory" value={subCategory} onChange={(e) => setSubCategory(e.target.value)}
+          <select id="subCategory" value={subOptions.includes(subCategory) ? subCategory : ''} onChange={(e) => setSubCategory(e.target.value)}
+            disabled={subOptions.length === 0}
             className="rounded border border-gray-300 px-3 py-2 outline-none focus:border-gray-500">
-            <option value="Topwear">Topwear</option>
-            <option value="Bottomwear">Bottomwear</option>
-            <option value="Winterwear">Winterwear</option>
+            <option value="" disabled>{subOptions.length ? 'Choose…' : 'Choose a category first'}</option>
+            {subOptions.map((sc) => <option key={sc} value={sc}>{sc}</option>)}
           </select>
         </div>
         <div className="flex flex-col gap-1">
@@ -200,6 +240,10 @@ const ProductForm = ({ token, product = null, onSaved }) => {
             </button>
           ))}
         </div>
+        {oldSizes.length > 0 && (
+          <p className="mt-1 text-xs text-amber-700">{oldSizes.join(', ')} {oldSizes.length === 1 ? 'is' : 'are'} no longer offered: click to remove before saving.</p>
+        )}
+        <p className="mt-1 text-xs text-gray-400">Use "{oneSize}" for accessories and free-size items. It can't be combined with other sizes.</p>
       </div>
 
       {sizes.length > 0 && (
@@ -215,7 +259,7 @@ const ProductForm = ({ token, product = null, onSaved }) => {
               </label>
             ))}
           </div>
-          <p className="mt-1 text-xs text-gray-400">Total: {totalStock}. A size with 0 shows as out of stock in the store.</p>
+          <p className="mt-1 text-xs text-gray-400">Total: {totalStock}. A size with 0 shows as out of stock in the store.{isEdit && ' Anything sold while this page is open is still taken off: only your changes are applied.'}</p>
         </div>
       )}
 
@@ -224,7 +268,7 @@ const ProductForm = ({ token, product = null, onSaved }) => {
         <label htmlFor="bestseller" className="text-sm font-medium text-gray-600">Add to bestseller</label>
       </div>
 
-      <button type="submit" disabled={loading}
+      <button type="submit" disabled={loading || !config}
         className="w-40 rounded bg-black py-2.5 text-white transition hover:bg-gray-800 disabled:opacity-60">
         {loading ? 'Saving...' : isEdit ? 'Save Changes' : 'Add Product'}
       </button>

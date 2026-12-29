@@ -19,6 +19,10 @@ const productSchema = new mongoose.Schema({
     date: { type: Number, required: true }
 })
 
+// Newest first (store, sitemap) and browsing by category
+productSchema.index({ date: -1 })
+productSchema.index({ category: 1, subCategory: 1, date: -1 })
+
 const productModel = mongoose.models.product || mongoose.model("product", productSchema)
 
 export default productModel

@@ -47,8 +47,23 @@ const orderSchema = new mongoose.Schema({
     payment: { type: Boolean, required: true, default: false },
     date: { type: Number, required: true },
     cancelledAt: { type: Number },
-    cancelledBy: { type: String, enum: ["customer", "admin"] }
+    cancelledBy: { type: String, enum: ["customer", "admin"] },
+    // Sent by the store once per checkout, so a retried request (connection
+    // dropped after the order was saved) returns this order instead of
+    // creating a second one. Unique per customer.
+    requestId: { type: String }
 })
+
+// Admin order list and dashboard (newest first, by status), and a
+// customer's own orders, newest first.
+orderSchema.index({ date: -1 })
+orderSchema.index({ status: 1, date: -1 })
+orderSchema.index({ userId: 1, date: -1 })
+
+orderSchema.index(
+    { userId: 1, requestId: 1 },
+    { unique: true, partialFilterExpression: { requestId: { $type: "string" } } }
+)
 
 const orderModel = mongoose.models.order || mongoose.model("order", orderSchema)
 

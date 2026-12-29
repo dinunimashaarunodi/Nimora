@@ -7,6 +7,7 @@ import Title from '../components/Title'
 import { business } from '../business'
 import { formatMoney, formatDate, orderNumber, statusStyle } from '../utils/format'
 import usePageMeta from '../utils/usePageMeta'
+import { productImage } from '../utils/image'
 
 const STEPS = ['Order Placed', 'Packing', 'Shipped', 'Out for delivery', 'Delivered']
 
@@ -104,7 +105,7 @@ const OrderDetail = () => {
         <div>
           {order.items.map((item) => (
             <div key={`${item.productId || item._id}-${item.size}`} className='flex gap-4 py-4 border-t text-gray-700'>
-              <img src={item.image?.[0]} alt={item.name} className='w-16 sm:w-20 object-cover' />
+              <img src={productImage(item.image?.[0], 200)} loading='lazy' decoding='async' alt={item.name} className='w-16 sm:w-20 object-cover' />
               <div className='flex-1 text-sm sm:text-base'>
                 <p className='font-medium'>{item.name}</p>
                 <p className='text-gray-500 mt-1'>Size {item.size} · Qty {item.quantity}</p>

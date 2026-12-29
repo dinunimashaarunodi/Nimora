@@ -57,7 +57,7 @@ const sendVerificationEmail = async (user) => {
     user.emailVerifySentAt = new Date()
     await user.save()
     const link = `${storeUrl()}/verify-email?token=${secret}`
-    sendEmailInBackground({ to: user.email, toName: user.name, ...verifyEmailTemplate(user.name, link) })
+    sendEmailInBackground({ kind: "verify", to: user.email, toName: user.name, ...verifyEmailTemplate(user.name, link) })
 }
 
 // ---------- Endpoints ----------
@@ -66,6 +66,10 @@ const sendVerificationEmail = async (user) => {
 const registerUser = async (req, res) => {
     try {
         const body = req.body || {}
+        // The sign-up form has a hidden "website" field people never fill in
+        if (typeof body.website === "string" && body.website.trim() !== "") {
+            throw new ValidationError("Sign-up failed. Please try again.")
+        }
         const name = requireString(body.name, "Name", { max: 100 })
         const email = requireEmail(body.email)
         const password = requirePassword(body.password, { min: 8 })
@@ -174,7 +178,7 @@ const forgotPassword = async (req, res) => {
             user.resetSentAt = new Date()
             await user.save()
             const link = `${storeUrl()}/reset-password?token=${secret}`
-            sendEmailInBackground({ to: user.email, toName: user.name, ...passwordResetTemplate(user.name, link, RESET_LINK_MINUTES) })
+            sendEmailInBackground({ kind: "reset", to: user.email, toName: user.name, ...passwordResetTemplate(user.name, link, RESET_LINK_MINUTES) })
         }
 
         res.json({
@@ -212,7 +216,7 @@ const resetPassword = async (req, res) => {
         user.emailVerifyExpires = undefined
         await user.save()
 
-        sendEmailInBackground({ to: user.email, toName: user.name, ...passwordChangedTemplate(user.name) })
+        sendEmailInBackground({ kind: "account", to: user.email, toName: user.name, ...passwordChangedTemplate(user.name) })
 
         res.json({ success: true, message: "Your password has been changed.", token: createToken(user) })
     } catch (error) {
@@ -238,7 +242,7 @@ const changePassword = async (req, res) => {
         user.tokenVersion = (user.tokenVersion || 0) + 1
         user.passwordChangedAt = new Date()
         await user.save()
-        sendEmailInBackground({ to: user.email, toName: user.name, ...passwordChangedTemplate(user.name) })
+        sendEmailInBackground({ kind: "account", to: user.email, toName: user.name, ...passwordChangedTemplate(user.name) })
         res.json({ success: true, message: "Your password has been changed.", token: createToken(user) })
     } catch (error) {
         handleError(res, error)

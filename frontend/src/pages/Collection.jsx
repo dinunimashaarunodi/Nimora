@@ -7,9 +7,11 @@ import CatalogStatus from '../components/CatalogStatus';
 import usePageMeta from '../utils/usePageMeta'
 
 const Collection = () => {
-  usePageMeta('Shop all clothing', "Browse Nimora's full collection of men's, women's and kids' clothing. Cash on delivery across Sri Lanka.")
+  usePageMeta('Shop the collection', "Browse Nimora's women's clothing and accessories: tops, dresses, skirts and pants, sarees, bags, jewellery and scarves. Cash on delivery across Sri Lanka.")
 
-  const {products,search,showSearch}=useContext(ShopContext);
+  const {products,search,showSearch,catalog}=useContext(ShopContext);
+  // Types to show: those of the ticked categories, or all of them
+  const typeOptions = (category.length ? category : Object.keys(catalog)).flatMap((c) => catalog[c] || [])
   const [showFilter,setShowFilter]=useState(false)
   const [filterProducts,setFilterProducts]=useState([]);
   const [category,setCategory]= useState([]);
@@ -17,13 +19,12 @@ const Collection = () => {
   const [sortType,setSortType]=useState('relevent')
 
   const toggleCategory =(e)=>{
-    if (category.includes(e.target.value)) {
-      setCategory(prev=>prev.filter(item=>item !== e.target.value))
-      
-    }
-    else{
-      setCategory(prev=>[...prev,e.target.value])
-    }
+    const value = e.target.value
+    const next = category.includes(value) ? category.filter(item=>item !== value) : [...category, value]
+    setCategory(next)
+    // Keep only types that are still shown for the chosen categories
+    const shown = (next.length ? next : Object.keys(catalog)).flatMap((c) => catalog[c] || [])
+    setSubCategory(prev=>prev.filter(sc=>shown.includes(sc)))
   }
 
   const toggleSubCategory=(e)=>{
@@ -93,15 +94,11 @@ const Collection = () => {
         <div  className={`border border-gray-300 pl-5 py-3 mt-6 ${showFilter ? 'block' : 'hidden sm:block'}`}>
           <p className='mb-3 text-sm font-medium'>CATEGORIES</p>
           <div className='flex flex-col gap-2 text-sm font-light text-gray-700'>
-            <p className='flex gap-2'>
-              <input className='w-3' type='checkbox' value={'Men'} onChange={toggleCategory}/>Men
-            </p>
-            <p className='flex gap-2'>
-              <input className='w-3' type='checkbox' value={'Women'} onChange={toggleCategory}/>Women
-            </p>
-            <p className='flex gap-2'>
-              <input className='w-3' type='checkbox' value={'Kids'} onChange={toggleCategory}/>Kids
-            </p>
+            {Object.keys(catalog).map((c) => (
+              <label key={c} className='flex gap-2 cursor-pointer'>
+                <input className='w-3' type='checkbox' value={c} checked={category.includes(c)} onChange={toggleCategory}/>{c}
+              </label>
+            ))}
           </div>
 
         </div>
@@ -109,15 +106,11 @@ const Collection = () => {
         <div  className={`border border-gray-300 pl-5 py-3 my-5 ${showFilter ?'block':'hidden sm:block'}`}>
           <p className='mb-3 text-sm font-medium'>TYPE</p>
           <div className='flex flex-col gap-2 text-sm font-light text-gray-700'>
-            <p className='flex gap-2'>
-              <input className='w-3' type='checkbox' value={'Topwear'} onChange={toggleSubCategory}/>Topwear
-            </p>
-            <p className='flex gap-2'>
-              <input className='w-3' type='checkbox' value={'Bottomwear'} onChange={toggleSubCategory}/>Bottomwear
-            </p>
-            <p className='flex gap-2'>
-              <input className='w-3' type='checkbox' value={'Winterwear'} onChange={toggleSubCategory}/>Winterwear
-            </p>
+            {typeOptions.map((sc) => (
+              <label key={sc} className='flex gap-2 cursor-pointer'>
+                <input className='w-3' type='checkbox' value={sc} checked={subCategory.includes(sc)} onChange={toggleSubCategory}/>{sc}
+              </label>
+            ))}
           </div>
 
         </div>

@@ -113,13 +113,20 @@ await bad(user.adminLogin, undefined, 401)
 assert.equal((await call(user.adminLogin, { email: "Admin@Example.com", password: "pw-123" })).code, 200)
 
 // Product add validation (no files -> validation runs first)
-const goodProduct = { name: "X", description: "D", price: "25", category: "Men", subCategory: "Topwear", sizes: '["M","S","M"]', bestseller: "false" }
+const goodProduct = { name: "X", description: "D", price: "25", category: "Clothes", subCategory: "Tops", sizes: '["M","S","M"]', bestseller: "false" }
 await bad(product.addProduct, goodProduct, 400, /image/)
 await bad(product.addProduct, { ...goodProduct, price: "-5" }, 400, /Price/)
 await bad(product.addProduct, { ...goodProduct, price: "abc" }, 400, /Price/)
 await bad(product.addProduct, { ...goodProduct, sizes: "not json" }, 400, /Sizes/)
 await bad(product.addProduct, { ...goodProduct, sizes: '["M","HUGE"]' }, 400, /Size/)
 await bad(product.addProduct, { ...goodProduct, category: "Pets" }, 400, /Category/)
+await bad(product.addProduct, { ...goodProduct, category: "Men" }, 400, /Category/)
+await bad(product.addProduct, { ...goodProduct, sizes: '["XXL"]' }, 400, /Size/)
+// A sub-category must belong to its category
+await bad(product.addProduct, { ...goodProduct, category: "Accessories", subCategory: "Dresses" }, 400, /Sub category/)
+await bad(product.addProduct, { ...goodProduct, category: "Accessories", subCategory: "Bags", sizes: '["One size"]' }, 400, /image/)
+// "One size" alone only
+await bad(product.addProduct, { ...goodProduct, sizes: '["One size","M"]' }, 400, /One size/)
 await bad(product.singleProduct, { productId: { $ne: null } }, 400)
 
 console.log("ALL BACKEND TESTS PASSED")

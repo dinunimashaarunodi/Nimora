@@ -51,7 +51,7 @@ globalThis.fetch = async (url, opts) => {
   }
   return realFetch(url, opts)
 }
-const flush = () => new Promise((r) => setTimeout(r, 30))
+const flush = () => new Promise((r) => setTimeout(r, 150))
 const lastTo = (to) => [...sent].reverse().find((m) => m.to[0].email === to)
 const linkSecret = (mail) => (mail.textContent.match(/token=([a-f0-9]{64})/) || [])[1]
 
@@ -251,6 +251,70 @@ delete process.env.ORDER_NOTIFY_EMAIL
 count = sent.length
 ok(await call(inbox.sendMessage, { body: { name: "C", email: "c@x.com", message: "Saved without email" } }), "contact without owner email")
 await flush(); assert.equal(sent.length, count)
+
+// ---------- Outbox: retries, giving up, daily limits (R18, R4) ----------
+const mailer = await imp("utils/mailer.js")
+const emailModel = (await imp("models/emailModel.js")).default
+const outboxFor = (to) => emailModel.findOne({ to }).sort({ createdAt: -1 })
+const makeDue = (to) => emailModel.updateMany({ to, status: "pending" }, { $set: { nextAttemptAt: new Date(Date.now() - 1000) } })
+
+// Every email sent so far was saved and marked sent
+assert.ok(await emailModel.countDocuments({ status: "sent" }) >= 10, "sent emails recorded")
+assert.equal(await emailModel.countDocuments({ status: mongoose.trusted({ $ne: "sent" }) }), 0)
+
+// Brevo down: saved as pending with a retry time, then sent by the worker
+brevoStatus = 500
+await mailer.queueEmail({ kind: "order", to: "retry@x.com", subject: "Retry me", text: "t", html: "<p>t</p>" })
+let ob = await outboxFor("retry@x.com")
+assert.equal(ob.status, "pending"); assert.equal(ob.attempts, 1)
+assert.ok(ob.nextAttemptAt > new Date(Date.now() + 50 * 1000), "first retry in about a minute")
+assert.match(ob.lastError, /HTTP 500/)
+assert.equal(await mailer.processOutbox(), 0, "not due yet")
+brevoStatus = 201
+await makeDue("retry@x.com")
+count = sent.length
+assert.equal(await mailer.processOutbox(), 1)
+ob = await outboxFor("retry@x.com")
+assert.equal(ob.status, "sent"); assert.equal(ob.attempts, 2); assert.ok(ob.sentAt)
+assert.equal(sent.length, count + 1, "retry delivered once")
+assert.equal(await mailer.processOutbox(), 0, "nothing left")
+
+// Brevo refuses the address (400): given up at once, no retries
+brevoStatus = 400
+await mailer.queueEmail({ kind: "order", to: "bad@x.com", subject: "Bad", text: "t" })
+ob = await outboxFor("bad@x.com")
+assert.equal(ob.status, "failed"); assert.ok(ob.failedAt)
+
+// Keeps failing: gives up after 6 tries
+brevoStatus = 503
+await mailer.queueEmail({ kind: "order", to: "down@x.com", subject: "Down", text: "t" })
+for (let i = 0; i < 6; i++) { await makeDue("down@x.com"); await mailer.processOutbox() }
+ob = await outboxFor("down@x.com")
+assert.equal(ob.status, "failed"); assert.equal(ob.attempts, 6, "6 tries in total")
+
+// Server stopped in the middle of a send: the worker picks it up again
+brevoStatus = 201
+await emailModel.create({ to: "stuck@x.com", subject: "Stuck", text: "t", status: "sending", lockedUntil: new Date(Date.now() - 1000) })
+assert.equal(await mailer.processOutbox(), 1)
+assert.equal((await outboxFor("stuck@x.com")).status, "sent")
+
+// Hidden bot field filled in: refused, no account made
+fails(await call(user.registerUser, { body: { name: "Bot", email: "bot@x.com", password: "password1", website: "http://spam" } }), 400, /Sign-up failed/, "honeypot")
+assert.equal(await userModel.countDocuments({ email: "bot@x.com" }), 0)
+
+// Daily limit on sign-up emails: accounts are still created, emails skipped
+const verifiesToday = await emailModel.countDocuments({ kind: "verify" })
+process.env.VERIFY_EMAILS_PER_DAY = String(verifiesToday + 1)
+ok(await call(user.registerUser, { body: { name: "Lim One", email: "lim1@x.com", password: "password1" } }), "under limit")
+ok(await call(user.registerUser, { body: { name: "Lim Two", email: "lim2@x.com", password: "password1" } }), "over limit: account still made")
+await flush()
+assert.ok(lastTo("lim1@x.com"), "first verification sent")
+assert.equal(lastTo("lim2@x.com"), undefined, "second skipped: daily limit")
+// Order and password emails are never limited
+await call(user.forgotPassword, { body: { email: "lim2@x.com" } })
+await flush()
+assert.ok(lastTo("lim2@x.com"), "reset email still sent over the verify limit")
+delete process.env.VERIFY_EMAILS_PER_DAY
 
 console.log(`ALL ACCOUNT/EMAIL/INBOX TESTS PASSED (${sent.length} emails captured)`)
 await mongoose.disconnect(); await rs.stop(); process.exit(0)

@@ -10,7 +10,7 @@ const Footer = () => {
         <div>
             <img src={assets.logo}  className='mb-5 w-32' alt={business.name} />
             <p className='w-full md:w-2/3 text-gray-600'>
-                Nimora brings you comfortable, well-made clothing for men, women and kids,
+                Nimora brings you comfortable, well-made women's clothing and accessories,
                 from everyday essentials to pieces for special days. Proudly based in Morawaka, Sri Lanka.
             </p>
         </div>

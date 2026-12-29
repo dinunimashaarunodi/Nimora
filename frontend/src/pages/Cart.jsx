@@ -6,6 +6,7 @@ import Title from '../components/Title';
 import { assets } from '../assets/assets';
 import CartTotal from '../components/CartTotal';
 import usePageMeta from '../utils/usePageMeta'
+import { productImage } from '../utils/image'
 
 const Cart = () => {
   usePageMeta('Your cart')
@@ -51,7 +52,7 @@ const Cart = () => {
           return (
             <div key={`${product._id}-${size}`} className='py-4 border-t border-b text-gray-700 grid grid-cols-[1fr_auto_auto] sm:grid-cols-[4fr_2fr_0.5fr] items-center gap-3 sm:gap-4'>
               <div className='flex items-start gap-4 sm:gap-6'>
-                <Link to={`/product/${product._id}`}><img className='w-16 sm:w-20' src={product.image[0]} alt={product.name}/></Link>
+                <Link to={`/product/${product._id}`}><img className='w-16 sm:w-20' src={productImage(product.image[0], 200)} loading='lazy' decoding='async' alt={product.name}/></Link>
                 <div>
                   <p className='text-sm sm:text-lg font-medium'>{product.name}</p>
                   <div className='flex items-center gap-3 sm:gap-5 mt-2 text-sm sm:text-base'>

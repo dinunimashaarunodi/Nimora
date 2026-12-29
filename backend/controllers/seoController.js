@@ -13,7 +13,7 @@ import { publicIdFromUrl } from "../utils/productImages.js"
 
 const OBJECT_ID = /^[a-f0-9]{24}$/i
 const SHOP = "Nimora"
-const DEFAULT_DESCRIPTION = "Shop the latest men's, women's and kids' clothing from Nimora, Sri Lanka. Cash on delivery."
+const DEFAULT_DESCRIPTION = "Shop women's clothing and accessories from Nimora, Sri Lanka: tops, dresses, sarees, bags and jewellery. Cash on delivery."
 
 const escapeXml = (value) =>
     String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c])

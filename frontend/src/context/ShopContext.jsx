@@ -27,6 +27,8 @@ const ShopContextProvider = (props) => {
     const currency = 'Rs. ';
     // Defaults until /api/config answers; the server is the source of truth
     const [delivery_fee, setDeliveryFee] = useState(350);
+    // Categories and their sub-categories, from the backend (backend/config/shop.js)
+    const [catalog, setCatalog] = useState({});
     const [maxQuantity, setMaxQuantity] = useState(20);
     const [search, setSearch] = useState('');
     const [showSearch, setShowSearch] = useState(false);
@@ -172,6 +174,7 @@ const ShopContextProvider = (props) => {
             if (response.data.success) {
                 setDeliveryFee(response.data.deliveryFee)
                 setMaxQuantity(response.data.maxQuantityPerLine)
+                if (response.data.catalog) setCatalog(response.data.catalog)
             }
         } catch (error) {
             // Keep the defaults
@@ -278,7 +281,7 @@ const ShopContextProvider = (props) => {
 
     const value = {
         products, productsLoaded, productsError, reloadProducts: getProductsData,
-        currency, delivery_fee, maxQuantity,
+        currency, delivery_fee, maxQuantity, catalog,
         search, setSearch, showSearch, setShowSearch,
         cartItems, addToCart, setCartItems,
         getCartCount, updateQuantity,
