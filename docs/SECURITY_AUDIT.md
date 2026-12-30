@@ -114,7 +114,7 @@ Proposed fixes; each waits for the owner's approval before work starts. IDs R1, 
 | R13 | No error monitoring or uptime alert: a broken checkout goes unnoticed | 🟡 `/api/health` + UptimeRobot steps (2026-12-30); error log still open |
 | R14 | One shared admin password, no 2FA, admin logins can't be ended early (S4) | ⬜ |
 | R15 | No Privacy/Terms/Returns pages; customers can't delete their account (Sri Lanka's Personal Data Protection Act) | ⬜ needs owner details |
-| R16 | Small races: a fast double-tap on "Add to cart" can count once; one customer placing two orders at the same moment could use a once-per-customer code twice; a server restart in the middle of checkout could lose a stock count or a code use | ⬜ low |
+| R16 | Small races: a fast double-tap on "Add to cart" can count once; one customer placing two orders at the same moment could use a once-per-customer code twice; a server restart in the middle of checkout could lose a stock count or a code use | ✅ 2026-12-30: cart changes are single atomic updates; checkout, cancelling and status changes are transactions (all or nothing), which also stops a once-per-customer code being used twice at once |
 
 ### Review 2 — architecture, database and API (2026-12-29)
 
@@ -132,9 +132,9 @@ Proposed fixes; each waits for the owner's approval before work starts. IDs R1, 
 | R24 | Database | Order numbers are random 8-character codes (#6F3A9C1B), hard to read over the phone | ✅ NIM-1001… (2026-12-29) |
 | R25 | Database | Mixed data types: dates stored as numbers in orders/products but as dates elsewhere; IDs stored as text in orders/reviews | ⬜ leave for now (needs a migration) |
 | R26 | Database | Products can't be hidden, only deleted (which also deletes their reviews) | ✅ hide/show (2026-12-29) |
-| R27 | Database | The cart is rewritten whole on every change (cause of the double-tap issue in R16) | ⬜ |
+| R27 | Database | The cart is rewritten whole on every change (cause of the double-tap issue in R16) | ✅ 2026-12-30: each change updates only its own line |
 | R28 | Database | Address fields are US-style (state, zipcode, country) instead of Sri Lankan districts | ✅ 25 districts, optional postal code (2026-12-29) |
-| R29 | API | Several reads use POST (product/single, cart/get, order/userorders, order/detail, review/mine), so browsers and CDNs can't cache them | ⬜ |
+| R29 | API | Several reads use POST (product/single, cart/get, order/userorders, order/detail, review/mine), so browsers and CDNs can't cache them | ✅ 2026-12-30: GET (the product is re-checked cheaply; customer data is never stored). POST kept for older open pages; remove later |
 | R30 | API | No caching on the product list: every visit goes Render → Mumbai database | ✅ 60 s server cache cleared by any product change; ETag/304 (2026-12-30) |
 | R31 | API | The public product list returns every product at once, with exact stock numbers for every size | ✅ public stock capped at 20 (2026-12-30); all products at once stays as R12 |
 | R32 | API | Placing an order isn't safe to retry: if the connection drops after the order is saved, trying again creates a second order and takes stock twice | ✅ checkout id + unique index (2026-12-29) |

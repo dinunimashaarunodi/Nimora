@@ -20,7 +20,7 @@ const Orders = () => {
     setLoading(true)
     setFailed(false)
     try {
-      const response = await axios.post(backendUrl + '/api/order/userorders', {}, { headers: { token } })
+      const response = await axios.get(backendUrl + '/api/order/userorders', { headers: { token } })
       if (response.data.success) setOrders(response.data.orders)
     } catch (error) {
       console.log(error)

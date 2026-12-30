@@ -12,6 +12,8 @@ import { sendEmailInBackground, ownerEmail } from "../utils/mailer.js"
 import { parseAddress } from "../utils/address.js"
 import { nextOrderNumber } from "../utils/orderNumber.js"
 import { rememberAddress } from "./accountController.js"
+import { runTransaction } from "../utils/transaction.js"
+import { invalidateProductList } from "../utils/productCache.js"
 import { checkCoupon, claimCouponUse, releaseCouponUse, describeCoupon } from "../utils/coupons.js"
 import {
     orderPlacedTemplate, orderStatusTemplate, NOTIFY_STATUSES,
@@ -129,8 +131,9 @@ const checkCouponForCart = async (req, res) => {
 
 // POST /api/order/place  (Cash on Delivery)
 // Prices, discount and the total are always calculated here from the
-// database, and stock (and a discount-code use) is taken before the order
-// is saved.
+// database. Taking the stock, counting the discount-code use, saving the
+// order and emptying the cart happen in one transaction (R16): all of them,
+// or, if anything fails or the server stops halfway, none of them.
 const placeOrder = async (req, res) => {
     try {
         const userId = req.userId
@@ -143,52 +146,69 @@ const placeOrder = async (req, res) => {
         const address = parseAddress(req.body?.address)
         const { items, subtotal } = await priceItems(requested)
 
-        let discount
+        // A bad code is reported before anything is changed. Every rule is
+        // checked again inside the transaction.
         const couponCode = couponCodeFrom(req.body)
-        if (couponCode) {
-            const { coupon, amount: discountAmount } = await checkCoupon(couponCode, userId, subtotal)
-            discount = { code: coupon.code, type: coupon.type, value: coupon.value, amount: discountAmount }
-            await claimCouponUse(coupon)
-        }
-        const amount = roundMoney(subtotal - (discount?.amount || 0) + DELIVERY_FEE)
+        if (couponCode) await checkCoupon(couponCode, userId, subtotal)
 
-        let order
+        // Outside the transaction, so every customer's checkout doesn't wait
+        // on the same counter. A failed checkout skips a number (harmless).
+        const orderNumber = await nextOrderNumber()
+
+        let order, existing
         try {
-            await reserveStock(items)
-        } catch (error) {
-            await releaseCouponUse(discount?.code)
-            throw error
-        }
-        try {
-            const orderNumber = await nextOrderNumber()
-            order = await orderModel.create({
-                orderNumber,
-                userId,
-                items,
-                address,
-                subtotal,
-                discount,
-                amount,
-                deliveryFee: DELIVERY_FEE,
-                paymentMethod: "COD",
-                payment: false,
-                date: Date.now(),
-                requestId,
-                statusHistory: [{ status: "Order Placed", at: new Date(), by: "customer" }]
+            await runTransaction(async (session) => {
+                order = existing = undefined // this may run more than once
+
+                if (requestId) {
+                    existing = await orderModel.findOne({ userId, requestId }, null, { session })
+                    if (existing) return
+                }
+
+                // Every order with a code writes to that code (its use
+                // count), so two orders with the same code can't both be
+                // saved from the same starting point: MongoDB runs the second
+                // again, and it then sees the first. That is what stops a
+                // once-per-customer code being used twice at the same moment.
+                let discount
+                if (couponCode) {
+                    const { coupon, amount: discountAmount } = await checkCoupon(couponCode, userId, subtotal, session)
+                    discount = { code: coupon.code, type: coupon.type, value: coupon.value, amount: discountAmount }
+                    await claimCouponUse(coupon, session)
+                }
+                await reserveStock(items, session)
+
+                ;[order] = await orderModel.create([{
+                    orderNumber,
+                    userId,
+                    items,
+                    address,
+                    subtotal,
+                    discount,
+                    amount: roundMoney(subtotal - (discount?.amount || 0) + DELIVERY_FEE),
+                    deliveryFee: DELIVERY_FEE,
+                    paymentMethod: "COD",
+                    payment: false,
+                    date: Date.now(),
+                    requestId,
+                    statusHistory: [{ status: "Order Placed", at: new Date(), by: "customer" }]
+                }], { session })
+
+                await userModel.updateOne({ _id: userId }, { $set: { cartData: {} } }, { session })
             })
         } catch (error) {
-            await releaseStock(items)
-            await releaseCouponUse(discount?.code)
             // Two copies of the same checkout arrived together: the other one
             // saved the order first, so answer with that one.
             if (error?.code === 11000 && requestId) {
-                const existing = await orderModel.findOne({ userId, requestId })
-                if (existing) return alreadyPlaced(res, existing)
+                const saved = await orderModel.findOne({ userId, requestId })
+                if (saved) return alreadyPlaced(res, saved)
             }
             throw error
         }
+        if (existing) return alreadyPlaced(res, existing)
 
-        await userModel.findByIdAndUpdate(userId, { cartData: {} })
+        // Stock changed: the store's product list must show it now
+        if (items.some((line) => line.stockDeducted)) invalidateProductList()
 
         // "Save this address for next time" at checkout. Never fails the order.
         if (req.body?.saveAddress === true) {
@@ -198,46 +218,57 @@ const placeOrder = async (req, res) => {
         emailCustomer(order, orderPlacedTemplate(order))
         emailOwner(newOrderOwnerTemplate(order))
 
-        res.json({ success: true, message: "Order placed", amount, orderId: order._id })
+        res.json({ success: true, message: "Order placed", amount: order.amount, orderId: order._id })
 
     } catch (error) {
         handleError(res, error)
     }
 }
 
-// POST /api/order/userorders
+// A customer's own data: browsers and proxies must not keep a copy
+const noStore = (res) => res.set("Cache-Control", "private, no-store")
+
+// GET /api/order/userorders  (POST still accepted from older store versions)
 const userOrders = async (req, res) => {
     try {
         const orders = await orderModel.find({ userId: req.userId }).sort({ date: -1 })
+        noStore(res)
         res.json({ success: true, orders })
     } catch (error) {
         handleError(res, error)
     }
 }
 
-// POST /api/order/detail  (a customer's own order only)
+// GET /api/order/detail/:orderId  (a customer's own order only;
+// POST { orderId } still accepted from older store versions)
 const orderDetail = async (req, res) => {
     try {
-        const orderId = requireObjectId(req.body?.orderId, "Order")
+        const orderId = requireObjectId(req.params?.orderId ?? req.body?.orderId, "Order")
         const order = await orderModel.findOne({ _id: orderId, userId: req.userId })
         if (!order) throw new ValidationError("Order not found", 404)
+        noStore(res)
         res.json({ success: true, order })
     } catch (error) {
         handleError(res, error)
     }
 }
 
-// Marks the order Cancelled (only once) and returns its stock.
-// Returns null if no order matched the filter.
+// Marks the order Cancelled (only once), and returns its stock and its
+// discount-code use, all in one transaction (R16).
+// Returns the order as it was before, or null if no order matched the filter.
 const cancelMatchingOrder = async (filter, cancelledBy) => {
-    const order = await orderModel.findOneAndUpdate(filter, {
-        $set: { status: "Cancelled", cancelledAt: Date.now(), cancelledBy },
-        $push: { statusHistory: { status: "Cancelled", at: new Date(), by: cancelledBy } }
+    let order = null
+    await runTransaction(async (session) => {
+        order = await orderModel.findOneAndUpdate(filter, {
+            $set: { status: "Cancelled", cancelledAt: Date.now(), cancelledBy },
+            $push: { statusHistory: { status: "Cancelled", at: new Date(), by: cancelledBy } }
+        }, { session })
+        if (order) {
+            await releaseStock(order.items, session)
+            await releaseCouponUse(order.discount?.code, session)
+        }
     })
-    if (order) {
-        await releaseStock(order.items)
-        await releaseCouponUse(order.discount?.code)
-    }
+    if (order?.items?.some((line) => line.stockDeducted)) invalidateProductList()
     return order
 }
 
@@ -286,6 +317,25 @@ const allOrders = async (req, res) => {
 // again if it is moved back from Delivered).
 const STEPS = ORDER_STATUSES.filter((s) => s !== "Cancelled")
 
+// Moves an order to a new step and, for Cash on Delivery, marks it paid when
+// Delivered (unpaid again if moved back), in one transaction.
+// Returns the order as it was before, or null if no order matched the filter.
+const changeStatus = async (filter, status) => {
+    let order = null
+    await runTransaction(async (session) => {
+        order = await orderModel.findOneAndUpdate(filter, {
+            $set: { status },
+            $push: { statusHistory: { status, at: new Date(), by: "admin" } }
+        }, { session })
+        if (order?.paymentMethod === "COD") {
+            await orderModel.updateOne({ _id: order._id }, status === "Delivered"
+                ? { $set: { payment: true, paidAt: new Date() } }
+                : { $set: { payment: false }, $unset: { paidAt: 1 } }, { session })
+        }
+    })
+    return order
+}
+
 const updateStatus = async (req, res) => {
     try {
         const orderId = requireObjectId(req.body?.orderId, "Order")
@@ -301,10 +351,7 @@ const updateStatus = async (req, res) => {
 
         const order = status === "Cancelled"
             ? await cancelMatchingOrder(changeable, "admin")
-            : await orderModel.findOneAndUpdate(changeable, {
-                $set: { status },
-                $push: { statusHistory: { status, at: new Date(), by: "admin" } }
-            })
+            : await changeStatus(changeable, status)
 
         if (!order) {
             const exists = await orderModel.findById(orderId)
@@ -317,13 +364,6 @@ const updateStatus = async (req, res) => {
                 needsConfirm: true,
                 message: `This order is already "${exists.status}". Moving it back to "${status}" needs confirming.`
             })
-        }
-
-        if (status !== "Cancelled" && order.paymentMethod === "COD") {
-            const paid = status === "Delivered"
-            await orderModel.updateOne({ _id: orderId }, paid
-                ? { $set: { payment: true, paidAt: new Date() } }
-                : { $set: { payment: false }, $unset: { paidAt: 1 } })
         }
 
         // order is the version from before the update. A correction backwards

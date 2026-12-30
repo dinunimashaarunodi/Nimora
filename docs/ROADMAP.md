@@ -108,14 +108,15 @@ Details and IDs in [SECURITY_AUDIT.md → Review 2](SECURITY_AUDIT.md).
 - [x] R22 Database indexes
 - [x] R23 + R24 Order status history, courier tracking number, readable order numbers (link to a courier's tracking page once one is chosen)
 - [x] R26 "Show in store" switch for products
-- [ ] R27 Cart changes as single atomic updates
+- [x] R27 Cart changes as single atomic updates (2026-12-30)
 - [x] R28 Sri Lankan address form (districts)
 - [x] R30 + R31 Cached public product list; public stock capped at 20
-- [ ] R29 Reads as GET instead of POST (low)
+- [x] R29 Reads as GET instead of POST (2026-12-30). Later: remove the old POST versions once no old pages are open (a few weeks after deploying)
 - [x] R20 Categories and sizes from one place (Clothes / Accessories, S–XL + One size)
 - [x] R34 API reference ([API.md](API.md))
-- [ ] Automatic page check in GitHub (headless Chrome opens every page, as used for group 4), so a blank page can't reach the live site again
-- [ ] R12, R14, R15, R16, R17, R19, R21, R25, R33 Later (see Phase 3 items and owner decisions)
+- [ ] ~~Automatic page check in GitHub (headless Chrome opens every page)~~ — not now (owner decided 2026-12-30). Pages are checked by hand in Chrome before each report instead.
+- [x] R16 Small timing gaps: checkout, cancelling and status changes are transactions (2026-12-30)
+- [ ] R12, R14, R15, R17, R19, R21, R25, R33 Later (see Phase 3 items and owner decisions)
 
 ---
 

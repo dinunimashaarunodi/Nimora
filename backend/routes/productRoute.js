@@ -29,6 +29,9 @@ productRouter.post(
 )
 productRouter.post("/remove", adminAuth, removeProduct)
 productRouter.post("/visibility", adminAuth, setVisibility)
+// Reads are GET (R29). The POST versions stay for store and admin pages
+// still open from before the update; remove them in a later version.
+productRouter.get("/single/:productId", singleProduct)
 productRouter.post("/single", singleProduct)
 productRouter.get("/list", listProducts)
 

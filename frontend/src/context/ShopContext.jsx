@@ -187,7 +187,7 @@ const ShopContextProvider = (props) => {
 
     const getUserCart = async (userToken) => {
         try {
-            const response = await axios.post(backendUrl + '/api/cart/get', {}, { headers: { token: userToken } })
+            const response = await axios.get(backendUrl + '/api/cart/get', { headers: { token: userToken } })
             if (response.data.success) {
                 setCartItems(response.data.cartData)
             }

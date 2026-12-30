@@ -251,15 +251,19 @@ const listProducts = async (req, res) => {
     }
 }
 
-// POST /api/product/single
+// GET /api/product/single/:productId  (POST { productId } still accepted)
 const singleProduct = async (req, res) => {
     try {
-        const productId = requireObjectId(req.body?.productId, "Product")
+        const productId = requireObjectId(req.params?.productId ?? req.body?.productId, "Product")
         const product = await productModel.findById(productId)
         const admin = isAdminRequest(req)
         if (!product || (product.hidden && !admin)) {
             throw new ValidationError("Product not found", 404)
         }
+        // Same rules as the product list: the admin's copy (exact stock) is
+        // never stored; the public one is checked again each time (cheap 304s)
+        res.set("Cache-Control", admin ? "private, no-store" : "no-cache")
+        res.vary("token")
         res.json({ success: true, product: admin ? product : publicProduct(product) })
     } catch (error) {
         handleError(res, error)

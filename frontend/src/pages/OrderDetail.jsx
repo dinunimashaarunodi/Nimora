@@ -22,7 +22,7 @@ const OrderDetail = () => {
   const loadOrder = async () => {
     setStatus('loading')
     try {
-      const response = await axios.post(backendUrl + '/api/order/detail', { orderId }, { headers: { token } })
+      const response = await axios.get(`${backendUrl}/api/order/detail/${encodeURIComponent(orderId)}`, { headers: { token } })
       setOrder(response.data.order)
       setStatus('ready')
     } catch (error) {

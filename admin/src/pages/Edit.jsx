@@ -14,7 +14,7 @@ const Edit = ({ token }) => {
     const load = async () => {
       setError('')
       try {
-        const response = await axios.post(`${backendUrl}/api/product/single`, { productId: id }, { headers: { token } })
+        const response = await axios.get(`${backendUrl}/api/product/single/${encodeURIComponent(id)}`, { headers: { token } })
         setProduct(response.data.product)
       } catch (err) {
         setError(err?.response?.data?.message || 'Could not load the product')

@@ -91,7 +91,7 @@ Some daily email caps also apply (see `.env.sample`).
 | Method & path | Access | Input | Reply |
 |---|---|---|---|
 | `GET /list` | public / admin | – | `products`, newest first. **Public:** hidden products left out; stock per size capped at 20, so exact stock stays private; kept in server memory for up to 60 s and cleared at once by any product change; `Cache-Control: no-cache` with an ETag (an unchanged list gets `304`). **Admin token:** every product with exact stock; `private, no-store`. |
-| `POST /single` | public / admin | `productId` | `product`, with the same public/admin rules. Hidden products get 404 for non-admins. |
+| `GET /single/:productId` | public / admin | – | `product`, with the same public/admin rules. Hidden products get 404 for non-admins. (`POST /single` with `productId` still works for older pages.) |
 | `POST /add` | admin | form-data: `name`, `description`, `price`, `category`, `subCategory` (must belong to the category), `sizes` (JSON list; "One size" alone or S–XL), `stock` (JSON `{ size: count }`), `bestseller`, `hidden`, files `image1`–`image4` (JPG/PNG/WebP, max 5 MB, at least 1) | `message` |
 | `POST /update` | admin | form-data: `id`, any fields from `/add`. `stockBase` is the stock shown when the form opened; only the difference is applied, so orders placed meanwhile aren't undone. New `imageN` files replace that slot. | `message` |
 | `POST /visibility` | admin | `id`, `hidden` (true/false) | `message` |
@@ -101,20 +101,22 @@ Some daily email caps also apply (see `.env.sample`).
 
 | Method & path | Access | Input | Reply |
 |---|---|---|---|
-| `POST /get` | customer | – | `cartData` (`{ productId: { size: quantity } }`) |
-| `POST /add` | customer | `itemId`, `size` | `message`. 409 if over stock or more than 20 of one item. |
-| `POST /update` | customer | `itemId`, `size`, `quantity` (0 removes it) | `message` |
+| `GET /get` | customer | – | `cartData` (`{ productId: { size: quantity } }`). Never stored by the browser. (`POST /get` still works for older pages.) |
+| `POST /add` | customer | `itemId`, `size` | `message`. Adds one in a single atomic update, so quick taps all count. 409 if over stock, 400 if more than 20 of one item. |
+| `POST /update` | customer | `itemId`, `size`, `quantity` (0 removes it) | `message`. Changes only that line. |
 | `POST /merge` | customer | `cartData` (the cart built before logging in) | merged `cartData` |
+
+Sizes may only contain letters, digits and spaces (they become part of the database path).
 
 ## Orders (`/api/order`)
 
 | Method & path | Access | Input | Reply |
 |---|---|---|---|
 | `POST /check-coupon` | customer | `items`, `couponCode` | `code`, `description`, `subtotal`, `discount`, `deliveryFee`, `total` |
-| `POST /place` | customer | `items: [{ productId, size, quantity }]`, `address` (see [Address](#address)), `couponCode` (optional), `saveAddress` (true to save it), `requestId` (8–64 letters, digits or `-`; one per checkout) | `orderId`, `amount`. **Prices, discount and the Rs. 350 delivery fee are worked out by the server.** Sending the same `requestId` again returns the first order with `alreadyPlaced: true`, so retrying after a dropped connection never makes two orders. |
-| `POST /userorders` | customer | – | `orders` (the customer's own) |
-| `POST /detail` | customer | `orderId` | `order` (only the customer's own) |
-| `POST /cancel` | customer | `orderId` | `message`. Only while "Order Placed"; stock and the code use are returned. |
+| `POST /place` | customer | `items: [{ productId, size, quantity }]`, `address` (see [Address](#address)), `couponCode` (optional), `saveAddress` (true to save it), `requestId` (8–64 letters, digits or `-`; one per checkout) | `orderId`, `amount`. **Prices, discount and the Rs. 350 delivery fee are worked out by the server.** Taking stock, counting the code use, saving the order and emptying the cart happen in one transaction: all or nothing. Sending the same `requestId` again returns the first order with `alreadyPlaced: true`, so retrying after a dropped connection never makes two orders. |
+| `GET /userorders` | customer | – | `orders` (the customer's own). Never stored by the browser. (`POST` still works for older pages.) |
+| `GET /detail/:orderId` | customer | – | `order` (only the customer's own). Never stored by the browser. (`POST /detail` with `orderId` still works for older pages.) |
+| `POST /cancel` | customer | `orderId` | `message`. Only while "Order Placed"; stock and the code use are returned in the same transaction. |
 | `GET /list` | admin | – | `orders`, newest first |
 | `GET /stats` | admin | – | dashboard figures: periods, daily sales, top products, items needing attention |
 | `POST /status` | admin | `orderId`, `status`, `allowBackward` (optional, `true`) | `message`. See [Order steps](#order-steps). |
@@ -151,7 +153,7 @@ Codes come off the items only; delivery is always charged.
 | Method & path | Access | Input | Reply |
 |---|---|---|---|
 | `GET /list?productId=…` | public | – | `reviews` (visible ones), `summary` (`count`, `average`, star breakdown) |
-| `POST /mine` | customer | `productId` | `canReview` (only after an order with it is Delivered) and the customer's review, if any |
+| `GET /mine?productId=…` | customer | – | (`POST /mine` with `productId` still works for older pages.) `canReview` (only after an order with it is Delivered) and the customer's review, if any |
 | `POST /save` | customer | `productId`, `rating` (1–5), `comment` | `message`. One review per customer per product; saving again edits it. |
 | `POST /delete` | customer | `productId` | `message` |
 | `GET /all` | admin | – | `reviews` (all, including hidden) |

@@ -5,6 +5,21 @@ IDs (`S1`, `B2`, …) refer to [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
 
 ---
 
+## 2026-12-30 — Phase 4: cart and checkout can't half-happen (R27, R16), reads are GET (R29)
+
+Approved by the owner.
+
+- **R27 — Quick taps all count:** "Add to cart" now adds one with a single database update to that line only, while it is below the stock and the 20-per-item limit. Before, the whole cart was read and written back, so two quick taps (or two open tabs) could overwrite each other. Changing a quantity or removing a line also touches only that line. Tested: 8 taps at the same moment → 8 in the cart; 5 taps on an item with 3 left → exactly 3.
+- **R16 — Checkout is all or nothing:** taking the stock, counting the discount-code use, saving the order and emptying the cart now happen in one MongoDB transaction. If anything fails, or the server stops halfway (crash, restart, free plan going to sleep), none of it is kept. Cancelling (stock and code use returned) and status changes (with "paid" on delivery) are transactions too.
+- **R16 — A once-per-customer code can't be used twice at once:** three orders with the same code placed at the same moment by one customer → only one gets the discount. (The previous code failed this test.)
+- **R29 — Reads use GET:** product details, cart, my orders, order details and "my review". Customer data is sent with `Cache-Control: private, no-store`. The old POST addresses still work, so store pages opened before the update keep working; remove them in a later version.
+- Sizes in a cart may only contain letters, digits and spaces.
+- New test file `backend/tests/cart-checkout.test.mjs` (part of `npm test`): parallel taps, stock and limit under parallel taps, a merge at the same moment as a tap, the coupon race, and failures injected halfway through checkout, cancelling and status changes.
+- Checked in Chrome: every changed store and admin page, and 3 quick taps on "Add to cart" saved 3.
+- **Deploy:** push and merge into `main` as usual. No new settings. Atlas supports transactions on every plan, including the free one.
+
+---
+
 ## 2026-12-30 — Phase 4, group 4: order steps, payment on delivery, 404 page, security headers, cached product list, API reference, uptime check
 
 Approved by the owner (R6, R7, R8, R9, R30, R31, R34, R13 in [SECURITY_AUDIT.md](SECURITY_AUDIT.md)).
