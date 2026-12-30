@@ -66,7 +66,7 @@ const listReviews = async (req, res) => {
     }
 }
 
-// POST /api/review/mine  { productId }  (logged in)
+// GET /api/review/mine?productId=…  (logged in; POST { productId } still accepted)
 // Can this customer review it, and their existing review if any.
 const myReview = async (req, res) => {
     try {
@@ -75,6 +75,7 @@ const myReview = async (req, res) => {
             hasReceived(req.userId, productId),
             reviewModel.findOne({ productId, userId: req.userId }).select("rating comment hidden").lean()
         ])
+        res.set("Cache-Control", "private, no-store")
         res.json({ success: true, canReview: Boolean(received), review })
     } catch (error) {
         handleError(res, error)

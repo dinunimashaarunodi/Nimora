@@ -4,6 +4,7 @@ import helmet from "helmet"
 import multer from "multer"
 import rateLimit, { ipKeyGenerator } from "express-rate-limit"
 import "dotenv/config"
+import mongoose from "mongoose"
 
 import connectDB from "./config/db.js"
 import connectCloudinary from "./config/cloudinary.js"
@@ -18,7 +19,7 @@ import { emailEnabled, storeUrl, startEmailWorker } from "./utils/mailer.js"
 import { productPreview, sitemap } from "./controllers/seoController.js"
 import { ValidationError } from "./utils/validate.js"
 import { MAX_IMAGE_BYTES } from "./middleware/multer.js"
-import { DELIVERY_FEE, MAX_QUANTITY_PER_LINE, CATALOG, SIZES, ONE_SIZE, ONE_SIZE_CATEGORIES } from "./config/shop.js"
+import { DELIVERY_FEE, MAX_QUANTITY_PER_LINE, CATALOG, SIZES, ONE_SIZE, ONE_SIZE_CATEGORIES, DISTRICTS, COUNTRY } from "./config/shop.js"
 
 const requiredEnv = ["MONGODB_URI", "JWT_SECRET", "ADMIN_EMAIL", "ADMIN_PASSWORD", "CLOUDINARY_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_SECRET_KEY"]
 const missingEnv = requiredEnv.filter((key) => !process.env[key])
@@ -168,6 +169,24 @@ app.get("/", (req, res) => {
     res.send("API Working")
 })
 
+// For an uptime monitor (docs/DEPLOY_RENDER.md): 200 only when the server
+// AND the database answer, otherwise 503 so the monitor emails you.
+// Render's own health check stays on "/" so a database hiccup doesn't make
+// Render restart the server.
+app.get("/api/health", async (req, res) => {
+    res.set("Cache-Control", "no-store")
+    try {
+        if (mongoose.connection.readyState !== 1) throw new Error("not connected")
+        await Promise.race([
+            mongoose.connection.db.admin().ping(),
+            new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 5000))
+        ])
+        res.json({ success: true, status: "ok", database: "ok" })
+    } catch {
+        res.status(503).json({ success: false, status: "down", database: "not answering" })
+    }
+})
+
 // Public shop settings, so the store shows the same fee and limits the
 // server charges and enforces.
 app.get("/api/config", (req, res) => {
@@ -179,7 +198,9 @@ app.get("/api/config", (req, res) => {
         catalog: CATALOG,
         sizes: SIZES,
         oneSize: ONE_SIZE,
-        oneSizeCategories: ONE_SIZE_CATEGORIES
+        oneSizeCategories: ONE_SIZE_CATEGORIES,
+        districts: DISTRICTS,
+        country: COUNTRY
     })
 })
 

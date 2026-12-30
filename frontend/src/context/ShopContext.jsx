@@ -29,6 +29,8 @@ const ShopContextProvider = (props) => {
     const [delivery_fee, setDeliveryFee] = useState(350);
     // Categories and their sub-categories, from the backend (backend/config/shop.js)
     const [catalog, setCatalog] = useState({});
+    // Sri Lanka's 25 districts, for the delivery address (from the backend)
+    const [districts, setDistricts] = useState([]);
     const [maxQuantity, setMaxQuantity] = useState(20);
     const [search, setSearch] = useState('');
     const [showSearch, setShowSearch] = useState(false);
@@ -175,6 +177,7 @@ const ShopContextProvider = (props) => {
                 setDeliveryFee(response.data.deliveryFee)
                 setMaxQuantity(response.data.maxQuantityPerLine)
                 if (response.data.catalog) setCatalog(response.data.catalog)
+                if (response.data.districts) setDistricts(response.data.districts)
             }
         } catch (error) {
             // Keep the defaults
@@ -184,7 +187,7 @@ const ShopContextProvider = (props) => {
 
     const getUserCart = async (userToken) => {
         try {
-            const response = await axios.post(backendUrl + '/api/cart/get', {}, { headers: { token: userToken } })
+            const response = await axios.get(backendUrl + '/api/cart/get', { headers: { token: userToken } })
             if (response.data.success) {
                 setCartItems(response.data.cartData)
             }
@@ -281,7 +284,7 @@ const ShopContextProvider = (props) => {
 
     const value = {
         products, productsLoaded, productsError, reloadProducts: getProductsData,
-        currency, delivery_fee, maxQuantity, catalog,
+        currency, delivery_fee, maxQuantity, catalog, districts,
         search, setSearch, showSearch, setShowSearch,
         cartItems, addToCart, setCartItems,
         getCartCount, updateQuantity,

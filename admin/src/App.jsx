@@ -54,7 +54,7 @@ const App = () => {
           <Navbar setToken={setToken} />
           <div className="flex">
             <Sidebar />
-            <div className="w-full p-4 sm:p-8">
+            <div className="min-w-0 flex-1 p-4 sm:p-8">
               <Routes>
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/dashboard" element={<Dashboard token={token} />} />

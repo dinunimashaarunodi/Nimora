@@ -216,6 +216,23 @@ Until then the shop works normally, but **"Forgot password" can't work without e
 - Brevo may block API calls from new IP addresses for security, and Render's free plan changes IP. In Brevo → **Security** → **Authorised IPs**, turn off the IP blocking, or approve the IP Brevo emails you about.
 - New Brevo accounts are sometimes reviewed before sending is allowed. Check your Brevo inbox and dashboard for a message about it.
 
+## Uptime alert (free)
+
+Get an email when the shop is down, e.g. the backend fails or the database stops answering.
+
+1. Sign up at **uptimerobot.com** with your Gmail. The free plan allows business use and checks every 5 minutes.
+2. Click **New monitor**:
+   - **Type:** HTTP(s)
+   - **URL:** `https://nimora-5c23.onrender.com/api/health`
+   - **Name:** Nimora backend
+   - **Interval:** 5 minutes
+   - **Alert:** your email
+3. Click **Create monitor**. Optionally add a second one for the store, `https://nimora-two.vercel.app`.
+
+`/api/health` answers OK only when the backend **and** the database work. If either fails, you get an email, and another when it's back.
+
+**Side effect:** a check every 5 minutes keeps Render's free server awake, so customers don't wait a minute for the first page. Render's free plan gives 750 hours a month, enough for one server running all month (about 744 hours). If you ever add a second free Render service, the hours run out; then lower the checks or move to a paid plan.
+
 ## Getting back into AWS (for later)
 
 - **Forgot password:** on the AWS sign-in page, choose **Root user**, enter the account email, and use **Forgot password?**
@@ -225,3 +242,8 @@ Until then the shop works normally, but **"Forgot password" can't work without e
 ## Updating the backend later
 
 Every push to `main` on GitHub redeploys the backend on Render automatically, and Vercel redeploys the store and admin. Nothing to do on a server.
+
+**If the backend's address ever changes** (a new Render service or your own domain):
+1. Update `VITE_BACKEND_URL` in both Vercel projects.
+2. Update `connect-src` in `frontend/vercel.json` and `admin/vercel.json`. Their security rules only allow calls to the address written there, so without this the sites can't reach the new backend.
+3. Update the UptimeRobot monitor.

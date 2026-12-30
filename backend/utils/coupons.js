@@ -33,9 +33,10 @@ export const discountFor = (coupon, subtotal) => {
 
 // Finds the code and checks every rule for this customer and subtotal.
 // Returns { coupon, amount }, or throws a message the customer can act on.
-export const checkCoupon = async (rawCode, userId, subtotal) => {
+// session: when called inside the checkout transaction.
+export const checkCoupon = async (rawCode, userId, subtotal, session) => {
     const code = normalizeCode(rawCode)
-    const coupon = await couponModel.findOne({ code })
+    const coupon = await couponModel.findOne({ code }, null, { session })
     if (!coupon || !coupon.active) throw new ValidationError("This discount code doesn't exist")
     if (coupon.expiresAt && coupon.expiresAt.getTime() < Date.now()) {
         throw new ValidationError("This discount code has expired")
@@ -51,7 +52,7 @@ export const checkCoupon = async (rawCode, userId, subtotal) => {
             userId,
             "discount.code": code,
             status: mongoose.trusted({ $ne: "Cancelled" })
-        })
+        }, { session })
         if (used >= coupon.perCustomerLimit) {
             throw new ValidationError(
                 coupon.perCustomerLimit === 1
@@ -65,17 +66,17 @@ export const checkCoupon = async (rawCode, userId, subtotal) => {
 
 // Counts one use, atomically, so a limited code can't be over-used by two
 // orders at the same moment. Throws if it ran out in the meantime.
-export const claimCouponUse = async (coupon) => {
+export const claimCouponUse = async (coupon, session) => {
     const filter = { _id: coupon._id, active: true }
     if (coupon.usageLimit > 0) filter.usedCount = mongoose.trusted({ $lt: coupon.usageLimit })
-    const result = await couponModel.updateOne(filter, { $inc: { usedCount: 1 } })
+    const result = await couponModel.updateOne(filter, { $inc: { usedCount: 1 } }, { session })
     if (result.modifiedCount !== 1) {
         throw new ValidationError("This discount code has just run out. Please remove it and try again.", 409)
     }
 }
 
 // Gives a use back (order cancelled, or the order couldn't be saved)
-export const releaseCouponUse = async (code) => {
+export const releaseCouponUse = async (code, session) => {
     if (!code) return
-    await couponModel.updateOne({ code, usedCount: mongoose.trusted({ $gt: 0 }) }, { $inc: { usedCount: -1 } })
+    await couponModel.updateOne({ code, usedCount: mongoose.trusted({ $gt: 0 }) }, { $inc: { usedCount: -1 } }, { session })
 }

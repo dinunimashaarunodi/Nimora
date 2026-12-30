@@ -14,14 +14,14 @@ const Edit = ({ token }) => {
     const load = async () => {
       setError('')
       try {
-        const response = await axios.post(`${backendUrl}/api/product/single`, { productId: id })
+        const response = await axios.get(`${backendUrl}/api/product/single/${encodeURIComponent(id)}`, { headers: { token } })
         setProduct(response.data.product)
       } catch (err) {
         setError(err?.response?.data?.message || 'Could not load the product')
       }
     }
     load()
-  }, [id])
+  }, [id, token])
 
   return (
     <div className="flex flex-col gap-6">

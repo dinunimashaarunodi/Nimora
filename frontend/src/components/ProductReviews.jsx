@@ -30,7 +30,7 @@ const ProductReviews = ({ productId, onSummary }) => {
   const loadMine = async () => {
     if (!token) return setMine({ canReview: false, review: null })
     try {
-      const r = await axios.post(`${backendUrl}/api/review/mine`, { productId }, { headers: { token } })
+      const r = await axios.get(`${backendUrl}/api/review/mine`, { params: { productId }, headers: { token } })
       setMine(r.data)
       setRating(r.data.review?.rating || 0)
       setComment(r.data.review?.comment || '')

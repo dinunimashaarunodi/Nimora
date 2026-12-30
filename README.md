@@ -8,7 +8,8 @@
 <p align="center">
   <a href="https://nimora-two.vercel.app">Live store</a> ·
   <a href="docs/CHANGELOG.md">Changelog</a> ·
-  <a href="docs/ROADMAP.md">Roadmap</a>
+  <a href="docs/ROADMAP.md">Roadmap</a> ·
+  <a href="docs/API.md">API reference</a>
 </p>
 
 <p align="center">
@@ -60,6 +61,12 @@ The live store runs on Render's free plan, so the first visit can take up to a m
 - Email outbox with automatic retries, and daily caps so bots can't use up the email allowance
 - Login limits per account (customers sharing a mobile network address don't block each other)
 - Images served at the size shown, in WebP/AVIF, via Cloudinary
+- Readable order numbers (NIM-1001), order history with dates, courier tracking numbers
+- Hide products from the store without deleting them; Sri Lankan address form (25 districts)
+- Order steps only move forward (going back needs confirming); cash-on-delivery orders marked paid on delivery
+- Content-Security-Policy and other security headers on both sites; admin kept out of search engines
+- Cached public product list (cleared on any change), with stock numbers capped so real stock stays private
+- `/api/health` for uptime monitoring (server and database)
 - Upload limits (5 MB, images only) and cleanup of unused Cloudinary images
 - A written [security audit](docs/SECURITY_AUDIT.md) with each finding and its fix
 
@@ -145,8 +152,8 @@ Both need `MONGODB_URI` in `backend/.env` on your computer (the same value as in
 
 ## Deployment
 
-- API on Render: [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md) (Blueprint in [`render.yaml`](render.yaml))
-- Store and admin on Vercel: import the repo twice, with root directory `frontend` and `admin`, and set `VITE_BACKEND_URL` to the API's URL. Both include a `vercel.json` SPA rewrite.
+- API on Render: [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md) (Blueprint in [`render.yaml`](render.yaml)); endpoints in [docs/API.md](docs/API.md)
+- Store and admin on Vercel: import the repo twice, with root directory `frontend` and `admin`, and set `VITE_BACKEND_URL` to the API's URL. Both include a `vercel.json` with the SPA rewrite and security headers; if the API address changes, update `connect-src` there too.
 
 ## Roadmap
 

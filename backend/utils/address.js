@@ -1,5 +1,26 @@
 // Delivery address checks, shared by checkout and saved addresses.
 import { ValidationError, requireString, requireEmail, requireObject } from "./validate.js"
+import { COUNTRY, DISTRICTS } from "../config/shop.js"
+
+// Field names stay as before (state = district, zipcode = postal code), so
+// old orders and saved addresses keep working.
+
+const requireDistrict = (value) => {
+    const district = typeof value === "string"
+        ? DISTRICTS.find((d) => d.toLowerCase() === value.trim().toLowerCase())
+        : undefined
+    if (!district) throw new ValidationError("Please choose your district")
+    return district
+}
+
+// Sri Lankan postal codes have 5 digits. Optional: many people don't know theirs.
+const optionalPostalCode = (value) => {
+    if (value === undefined || value === null || value === "") return ""
+    const code = typeof value === "string" ? value.trim() : ""
+    if (code === "") return ""
+    if (!/^\d{5}$/.test(code)) throw new ValidationError("Postal code must be 5 digits (or leave it empty)")
+    return code
+}
 
 export const parseAddress = (raw) => {
     const address = requireObject(raw, "Delivery address")
@@ -13,9 +34,9 @@ export const parseAddress = (raw) => {
         email: requireEmail(address.email),
         street: requireString(address.street, "Street", { max: 200 }),
         city: requireString(address.city, "City", { max: 100 }),
-        state: requireString(address.state, "State", { max: 100 }),
-        zipcode: requireString(address.zipcode, "Zipcode", { max: 20 }),
-        country: requireString(address.country, "Country", { max: 100 }),
+        state: requireDistrict(address.state),
+        zipcode: optionalPostalCode(address.zipcode),
+        country: COUNTRY,
         phone
     }
 }

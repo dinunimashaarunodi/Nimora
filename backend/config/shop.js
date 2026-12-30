@@ -31,6 +31,16 @@ export const SIZES = ["S", "M", "L", "XL", ONE_SIZE]
 // Categories whose new products start with "One size" picked in the admin
 export const ONE_SIZE_CATEGORIES = ["Accessories"]
 
+// Delivery is within Sri Lanka only. The address form asks for the district
+// (couriers sort by it); stored in the address's "state" field.
+export const COUNTRY = "Sri Lanka"
+export const DISTRICTS = [
+    "Ampara", "Anuradhapura", "Badulla", "Batticaloa", "Colombo", "Galle", "Gampaha",
+    "Hambantota", "Jaffna", "Kalutara", "Kandy", "Kegalle", "Kilinochchi", "Kurunegala",
+    "Mannar", "Matale", "Matara", "Monaragala", "Mullaitivu", "Nuwara Eliya",
+    "Polonnaruwa", "Puttalam", "Ratnapura", "Trincomalee", "Vavuniya"
+]
+
 // Highest quantity allowed for one product + size in a cart or order
 export const MAX_QUANTITY_PER_LINE = 20
 // Highest number of distinct product + size lines in one order

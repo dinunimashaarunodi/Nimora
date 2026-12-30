@@ -5,6 +5,67 @@ IDs (`S1`, `B2`, …) refer to [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
 
 ---
 
+## 2026-12-30 — Phase 4: cart and checkout can't half-happen (R27, R16), reads are GET (R29)
+
+Approved by the owner.
+
+- **R27 — Quick taps all count:** "Add to cart" now adds one with a single database update to that line only, while it is below the stock and the 20-per-item limit. Before, the whole cart was read and written back, so two quick taps (or two open tabs) could overwrite each other. Changing a quantity or removing a line also touches only that line. Tested: 8 taps at the same moment → 8 in the cart; 5 taps on an item with 3 left → exactly 3.
+- **R16 — Checkout is all or nothing:** taking the stock, counting the discount-code use, saving the order and emptying the cart now happen in one MongoDB transaction. If anything fails, or the server stops halfway (crash, restart, free plan going to sleep), none of it is kept. Cancelling (stock and code use returned) and status changes (with "paid" on delivery) are transactions too.
+- **R16 — A once-per-customer code can't be used twice at once:** three orders with the same code placed at the same moment by one customer → only one gets the discount. (The previous code failed this test.)
+- **R29 — Reads use GET:** product details, cart, my orders, order details and "my review". Customer data is sent with `Cache-Control: private, no-store`. The old POST addresses still work, so store pages opened before the update keep working; remove them in a later version.
+- Sizes in a cart may only contain letters, digits and spaces.
+- New test file `backend/tests/cart-checkout.test.mjs` (part of `npm test`): parallel taps, stock and limit under parallel taps, a merge at the same moment as a tap, the coupon race, and failures injected halfway through checkout, cancelling and status changes.
+- Checked in Chrome: every changed store and admin page, and 3 quick taps on "Add to cart" saved 3.
+- **Deploy:** push and merge into `main` as usual. No new settings. Atlas supports transactions on every plan, including the free one.
+
+---
+
+## 2026-12-30 — Phase 4, group 4: order steps, payment on delivery, 404 page, security headers, cached product list, API reference, uptime check
+
+Approved by the owner (R6, R7, R8, R9, R30, R31, R34, R13 in [SECURITY_AUDIT.md](SECURITY_AUDIT.md)).
+
+- **Live bug found and fixed: the store's Collection page was blank.** A group 2 change (R20) used the chosen categories one line before they were defined, so the page crashed for every visitor once group 3 was deployed. Found with a headless-Chrome check of every page; it's fixed in `frontend/src/pages/Collection.jsx`. The store's lint now has `no-use-before-define`, which flags this mistake.
+- **Admin on phones:** the page area next to the sidebar was wider than a phone screen (the product list stuck out by 46 px). It now fits; wide tables scroll inside their box.
+- **R7 — Order steps go forward:** Order Placed → Packing → Shipped → Out for delivery → Delivered. Skipping ahead is fine. Going back (e.g. a wrong click) asks "Move order NIM-1001 back from Delivered to Shipped?" first; the server refuses a backward move that wasn't confirmed (`allowBackward`, 409). A correction backwards sends the customer no email.
+- **R6 — Cash on delivery is marked paid when Delivered:** `payment` becomes true with a `paidAt` date, shown in the admin. Moving an order back from Delivered makes it unpaid again (the admin is warned); cancelling leaves the payment as it was.
+- **R8 — "Page not found" page** in the store, for mistyped or old links, with buttons to the collection and home. Kept out of Google.
+- **R9 — Security headers on both Vercel sites** (`frontend/vercel.json`, `admin/vercel.json`):
+  - Content-Security-Policy: only the site's own scripts; images from Cloudinary; API calls only to the Render backend; fonts from Google Fonts (store).
+  - The sites can't be shown inside other sites.
+  - nosniff, a referrer policy, and camera/microphone/location turned off.
+  - Built files are cached for a year (their names change on every build).
+  - The admin also sends `X-Robots-Tag: noindex`, has a `noindex` tag and a `robots.txt` that blocks everything.
+  - Tested in headless Chrome on every page: nothing blocked.
+  - **If the backend address ever changes**, update `connect-src` in both `vercel.json` files too.
+- **R30 + R31 — Product list:**
+  - The public list is kept in server memory for up to 60 seconds, and any product change (edit, order, review, hide, delete) clears it at once.
+  - Browsers re-check it cheaply (an unchanged list gets "304 unchanged").
+  - Customers now see stock capped at 20 per size, so "Only 3 left" still works but your real stock levels stay private. The admin still sees exact numbers, never cached.
+  - The full list is still sent at once (R12, fine for hundreds of products).
+- **R13 — Uptime check:** new `GET /api/health` answers 200 only when the server *and* the database respond, otherwise 503. Steps for a free UptimeRobot email alert are in [DEPLOY_RENDER.md → Uptime alert](DEPLOY_RENDER.md#uptime-alert-free). Error logging (e.g. Sentry) is still open.
+- **R34 — API reference:** new [API.md](API.md) lists every endpoint: access, inputs, replies, limits, order steps.
+- **Tests:** new checks for order steps, payment on delivery, the stock cap, admin-only exact stock, and the cache clearing. All 8 backend test files pass.
+  - Against a real local server: the health check (up, then database stopped → 503) and product-list headers.
+  - In headless Chrome: every store page (logged in and out, desktop and phone widths) and every admin page, plus the Orders "move back?" flow.
+
+---
+
+## 2026-12-29 — Phase 4, group 3: order numbers, order history and tracking, hiding products, Sri Lankan addresses
+
+Approved by the owner (R23, R24, R26, R28 in [SECURITY_AUDIT.md](SECURITY_AUDIT.md)).
+
+- **R24 — Readable order numbers:** new orders are numbered **NIM-1001, NIM-1002…** (an atomic counter, `models/counterModel.js`, so two orders never share a number). Used in the store, the admin (also searchable) and every email. Orders from before keep their short code (e.g. #5F3A9C21).
+- **R23 — Order history and tracking:**
+  - Every order records each step with its date and who made it (`statusHistory`): placed, packing, shipped, out for delivery, delivered or cancelled. Choosing the same status twice doesn't repeat a step.
+  - The customer's order page shows the date under each step; the admin order list shows each step with its time.
+  - New **Courier** and **Tracking number** boxes on each order in the admin (`POST /api/order/tracking`). The customer sees them on their order page, and they are included in the "Shipped" and later emails. Tip: fill them in before choosing "Shipped". (No courier is chosen yet; when one is, the number can link to their tracking page.)
+- **R26 — "Show in store" switch:** products can be hidden instead of deleted (admin → List Items → **Hide**/**Show**, or the "Show in store" box on the product form). A hidden product isn't listed, can't be opened, added to a cart or bought, and is left out of the sitemap and link previews; its stock, reviews and past orders stay. The admin still sees it (marked "Hidden"). Deleting now suggests hiding instead.
+- **R28 — Sri Lankan address form:** checkout asks for the **district** (a list of all 25) instead of "State", the **postal code is optional** (5 digits if given), and the country is always Sri Lanka. The server checks the same rules, also for saved addresses. Older saved addresses with a province or other text ask the customer to choose the district.
+- **Also fixed:** the home page's "Latest collection" showed the 10 *oldest* products; products now come newest first.
+- **Tests:** new `tests/orders-catalog.test.mjs` (numbers, including 10 orders at once; history; tracking; hidden products everywhere; addresses). All 8 test files pass; store and admin build.
+
+---
+
 ## 2026-12-29 — Phase 4, group 2: indexes, email outbox, faster images, login limits, new catalog
 
 Approved by the owner (R22, R18, R3, R4, R5, R20 in [SECURITY_AUDIT.md](SECURITY_AUDIT.md)).

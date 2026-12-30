@@ -30,10 +30,11 @@ export const notEnoughStockMessage = (name, size, available) =>
         : `Only ${available} left of ${name} (size ${size})`
 
 // Takes stock for each order line in one atomic update per line, so two
-// customers can never buy the same last item. If any line fails, everything
-// taken so far is put back and the error is thrown.
+// customers can never buy the same last item. If any line fails, the error is
+// thrown and everything taken so far is put back: by hand, or, inside a
+// transaction (session given), by MongoDB throwing the transaction away.
 // lines: [{ productId, name, size, quantity, stockDeducted }]
-export const reserveStock = async (lines) => {
+export const reserveStock = async (lines, session) => {
     const taken = []
     try {
         for (const line of lines) {
@@ -41,10 +42,11 @@ export const reserveStock = async (lines) => {
             const key = `stock.${line.size}`
             const result = await productModel.updateOne(
                 { _id: line.productId, [key]: mongoose.trusted({ $gte: line.quantity }) },
-                { $inc: { [key]: -line.quantity } }
+                { $inc: { [key]: -line.quantity } },
+                { session }
             )
             if (result.modifiedCount !== 1) {
-                const fresh = await productModel.findById(line.productId)
+                const fresh = await productModel.findById(line.productId, null, { session })
                 throw new ValidationError(
                     `${notEnoughStockMessage(line.name, line.size, stockFor(fresh, line.size))}. Please update your cart.`,
                     409
@@ -53,23 +55,27 @@ export const reserveStock = async (lines) => {
             taken.push(line)
         }
     } catch (error) {
-        await releaseStock(taken)
+        if (!session) await releaseStock(taken)
         throw error
     }
 }
 
 // Puts stock back (cancelled order, or a failed order). Only for lines whose
 // stock was actually taken, and only if the product still tracks that size.
-export const releaseStock = async (lines) => {
+// Inside a transaction (session given) a failure is thrown, so the whole
+// transaction is undone instead of half-done.
+export const releaseStock = async (lines, session) => {
     for (const line of lines) {
         if (!line.stockDeducted) continue
         const key = `stock.${line.size}`
         try {
             await productModel.updateOne(
                 { _id: line.productId, [key]: mongoose.trusted({ $exists: true }) },
-                { $inc: { [key]: line.quantity } }
+                { $inc: { [key]: line.quantity } },
+                { session }
             )
         } catch (error) {
+            if (session) throw error
             console.error(`Could not return stock for ${line.productId} size ${line.size}:`, error)
         }
     }

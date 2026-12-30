@@ -26,12 +26,13 @@ const PlaceOrder = () => {
   usePageMeta('Checkout')
 
   const [method, setMethod] = useState('cod');
-  const { navigate, backendUrl, token, cartItems, setCartItems, products, handleExpiredLogin } = useContext(ShopContext);
+  const { navigate, backendUrl, token, cartItems, setCartItems, products, handleExpiredLogin, districts } = useContext(ShopContext);
   const [placing, setPlacing] = useState(false);
 
   const [formData, setFormData] = useState({
     firstName: '', lastName: '', email: '', street: '',
-    city: '', state: '', zipcode: '', country: '', phone: ''
+    // state = district; zipcode = postal code (optional). We deliver in Sri Lanka only.
+    city: '', state: '', zipcode: '', country: 'Sri Lanka', phone: ''
   })
   const [savedAddresses, setSavedAddresses] = useState([])
   const [codeInput, setCodeInput] = useState('')
@@ -71,8 +72,13 @@ const PlaceOrder = () => {
   const [saveAddress, setSaveAddress] = useState(true)
 
   const ADDRESS_FIELDS = Object.keys(formData)
-  const fillAddress = (address) =>
-    setFormData(Object.fromEntries(ADDRESS_FIELDS.map((field) => [field, address[field] || ''])))
+  const fillAddress = (address) => {
+    const filled = Object.fromEntries(ADDRESS_FIELDS.map((field) => [field, address[field] || '']))
+    // Older saved addresses may have a province or other text: keep it only if it is a district
+    filled.state = districts.find((d) => d.toLowerCase() === String(filled.state).trim().toLowerCase()) || ''
+    filled.country = 'Sri Lanka'
+    setFormData(filled)
+  }
   const matchesSaved = savedAddresses.some((a) =>
     ADDRESS_FIELDS.every((f) => String(a[f] || '').trim().toLowerCase() === String(formData[f] || '').trim().toLowerCase()))
 
@@ -188,12 +194,16 @@ const PlaceOrder = () => {
         <input required onChange={onChangeHandler} name='email' value={formData.email} className='border border-gray-300 rounded py-1.5 px-3.5 w-full' type='email' placeholder='Email Address' />
         <input required onChange={onChangeHandler} name='street' value={formData.street} className='border border-gray-300 rounded py-1.5 px-3.5 w-full' type='text' placeholder='Street' />
         <div className='flex gap-3'>
-          <input required onChange={onChangeHandler} name='city' value={formData.city} className='border border-gray-300 rounded py-1.5 px-3.5 w-full' type='text' placeholder='City' />
-          <input required onChange={onChangeHandler} name='state' value={formData.state} className='border border-gray-300 rounded py-1.5 px-3.5 w-full' type='text' placeholder='State' />
+          <input required onChange={onChangeHandler} name='city' value={formData.city} className='border border-gray-300 rounded py-1.5 px-3.5 w-full' type='text' placeholder='City / town' />
+          <select required onChange={onChangeHandler} name='state' value={formData.state} aria-label='District'
+            className={`border border-gray-300 rounded py-1.5 px-3 w-full bg-white ${formData.state ? '' : 'text-gray-400'}`}>
+            <option value='' disabled>{districts.length ? 'District' : 'Loading districts…'}</option>
+            {districts.map((d) => <option key={d} value={d} className='text-gray-900'>{d}</option>)}
+          </select>
         </div>
-        <div className='flex gap-3'>
-          <input required onChange={onChangeHandler} name='zipcode' value={formData.zipcode} className='border border-gray-300 rounded py-1.5 px-3.5 w-full' type='text' placeholder='Zipcode' />
-          <input required onChange={onChangeHandler} name='country' value={formData.country} className='border border-gray-300 rounded py-1.5 px-3.5 w-full' type='text' placeholder='Country' />
+        <div className='flex gap-3 items-center'>
+          <input onChange={onChangeHandler} name='zipcode' value={formData.zipcode} className='border border-gray-300 rounded py-1.5 px-3.5 w-full' type='text' inputMode='numeric' pattern='\d{5}' maxLength={5} title='5 digits, e.g. 81000' placeholder='Postal code (optional)' />
+          <p className='w-full text-sm text-gray-500'>Sri Lanka (island-wide delivery)</p>
         </div>
         <input required onChange={onChangeHandler} name='phone' value={formData.phone} className='border border-gray-300 rounded py-1.5 px-3.5 w-full' type='text' placeholder='Phone' />
         {!matchesSaved && (

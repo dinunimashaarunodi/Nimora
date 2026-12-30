@@ -39,7 +39,7 @@ const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "nimora-test-"))
 const fakeFile = (name) => { const p = path.join(tmpDir, `${name}-${Math.random()}.png`); fs.writeFileSync(p, "x"); return { path: p } }
 
 const call = async (fn, req) => {
-  const res = { code: 200, body: null, status(c) { this.code = c; return this }, json(b) { this.body = b; return this } }
+  const res = { code: 200, body: null, status(c) { this.code = c; return this }, set(h, v) { this.headers = { ...this.headers, ...(typeof h === "string" ? { [h]: v } : h) }; return this },  vary() { return this }, json(b) { this.body = b; return this } }
   await fn({ body: {}, ...req }, res)
   return res
 }
@@ -48,7 +48,7 @@ const fails = (res, code, re, msg) => {
   assert.equal(res.code, code, `${msg}: expected ${code}, got ${res.code} ${JSON.stringify(res.body)}`)
   if (re) assert.match(res.body.message, re, msg)
 }
-const address = { firstName: "A", lastName: "B", email: "a@b.com", street: "1 Main St", city: "Matara", state: "Southern", zipcode: "81000", country: "Sri Lanka", phone: "0764801658" }
+const address = { firstName: "A", lastName: "B", email: "a@b.com", street: "1 Main St", city: "Matara", state: "Matara", zipcode: "81000", country: "Sri Lanka", phone: "0764801658" }
 const stockOf = async (id, size) => (await productModel.findById(id)).stock?.get(size)
 
 // ---------- Add product with stock ----------

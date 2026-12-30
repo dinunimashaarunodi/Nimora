@@ -22,7 +22,7 @@ const OrderDetail = () => {
   const loadOrder = async () => {
     setStatus('loading')
     try {
-      const response = await axios.post(backendUrl + '/api/order/detail', { orderId }, { headers: { token } })
+      const response = await axios.get(`${backendUrl}/api/order/detail/${encodeURIComponent(orderId)}`, { headers: { token } })
       setOrder(response.data.order)
       setStatus('ready')
     } catch (error) {
@@ -72,6 +72,12 @@ const OrderDetail = () => {
   const deliveryFee = order.deliveryFee ?? Math.max(order.amount - subtotal + discountAmount, 0)
   const isCancelled = order.status === 'Cancelled'
   const currentStep = STEPS.indexOf(order.status)
+  // When each step happened (orders from before this was recorded have none)
+  const stepDate = (step) => {
+    const event = [...(order.statusHistory || [])].reverse().find((e) => e.status === step)
+    if (event) return formatDate(event.at)
+    return step === 'Order Placed' ? formatDate(order.date) : ''
+  }
   const { address } = order
 
   return (
@@ -79,7 +85,7 @@ const OrderDetail = () => {
       <Link to='/orders' className='text-sm text-gray-500 underline'>← Back to my orders</Link>
 
       <div className='flex flex-wrap items-center justify-between gap-3 mt-4'>
-        <div className='text-2xl'><Title text1={'ORDER'} text2={` ${orderNumber(order._id)}`} /></div>
+        <div className='text-2xl'><Title text1={'ORDER'} text2={` ${orderNumber(order)}`} /></div>
         <span className={`text-sm font-medium px-3 py-1 rounded ${statusStyle(order.status)}`}>{order.status}</span>
       </div>
       <p className='text-sm text-gray-500'>Placed on {formatDate(order.date)}</p>
@@ -95,9 +101,20 @@ const OrderDetail = () => {
             <li key={step} className='flex flex-col items-center gap-2'>
               <span className={`h-1.5 w-full rounded ${index <= currentStep ? 'bg-black' : 'bg-gray-200'}`} />
               <span className={index <= currentStep ? 'text-gray-900 font-medium' : 'text-gray-400'}>{step}</span>
+              {index <= currentStep && stepDate(step) && <span className='text-gray-400'>{stepDate(step)}</span>}
             </li>
           ))}
         </ol>
+      )}
+
+      {/* Courier details, once the parcel has been handed over */}
+      {!isCancelled && (order.trackingNumber || order.courier) && (
+        <div className='mt-6 p-4 bg-gray-50 text-sm text-gray-700'>
+          <p className='font-medium text-gray-900'>Delivery tracking</p>
+          {order.courier && <p className='mt-1'>Courier: {order.courier}</p>}
+          {order.trackingNumber && <p className='mt-1'>Tracking number: <span className='font-mono select-all'>{order.trackingNumber}</span></p>}
+          <p className='mt-1 text-xs text-gray-500'>Use this number on the courier's website or hotline to see where your parcel is.</p>
+        </div>
       )}
 
       <div className='grid md:grid-cols-[2fr_1fr] gap-8 mt-10'>
